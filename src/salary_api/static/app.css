@@ -292,6 +292,71 @@ select {
   border-radius: 6px;
 }
 
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    align-items: center;
+    cursor: pointer;
+  }
+
+  select::picker-icon {
+    color: var(--muted);
+    transition: transform 0.15s ease;
+  }
+
+  select:open::picker-icon {
+    transform: rotate(180deg);
+    color: var(--accent);
+  }
+
+  ::picker(select) {
+    width: anchor-size(width);
+    background: var(--panel);
+    color: var(--bright);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px;
+    margin-top: 4px;
+    max-height: 260px;
+    overflow-y: auto;
+    scrollbar-color: var(--border) var(--panel);
+  }
+
+  select option {
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--bright);
+    cursor: pointer;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  select option:checked {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  select option:hover {
+    background: var(--hit-bg);
+    color: var(--bright);
+  }
+
+  select option:focus-visible {
+    background: var(--accent);
+    color: var(--on-accent);
+    outline: none;
+  }
+
+  select option::checkmark {
+    color: currentColor;
+  }
+}
+
 .choices { border: 0; margin: 0; padding: 0; min-width: 0; }
 .choices legend { color: var(--muted); font-weight: 400; margin-bottom: 6px; }
 .choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -330,6 +395,7 @@ button:disabled { cursor: progress; opacity: 0.7; }
   color: var(--accent);
   border: 1px solid var(--accent);
 }
+.ghost.muted { color: var(--bright); border-color: var(--border); }
 .ghost.small { min-height: 32px; min-width: 44px; padding: 0 10px; font-size: 12px; color: var(--bright); border-color: var(--border); }
 
 .hint { margin: 0; color: var(--muted); }
@@ -385,12 +451,13 @@ button:disabled { cursor: progress; opacity: 0.7; }
 .packet {
   position: absolute;
   top: -4px;
+  left: 0;
   width: 10px;
   height: 10px;
   border-radius: 2px;
   background: var(--accent);
   box-shadow: 0 0 10px var(--accent);
-  animation: packet var(--speed, 2s) linear infinite;
+  animation: packet 650ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
 }
 .pod-card {
   flex: 6 1 260px;
@@ -465,7 +532,12 @@ button:disabled { cursor: progress; opacity: 0.7; }
 .paused *, .paused { animation-play-state: paused !important; }
 
 @keyframes blink { 50% { opacity: 0; } }
-@keyframes packet { from { left: 0; } to { left: calc(100% - 10px); } }
+@keyframes packet {
+  0% { left: 0; opacity: 0.4; transform: scale(0.8); }
+  15% { opacity: 1; transform: scale(1); }
+  85% { opacity: 1; transform: scale(1); }
+  100% { left: calc(100% - 10px); opacity: 0; transform: scale(0.85); }
+}
 @keyframes pulse {
   0%, 100% { box-shadow: 0 0 0 0 var(--pulse-color); }
   70% { box-shadow: 0 0 0 8px transparent; }
