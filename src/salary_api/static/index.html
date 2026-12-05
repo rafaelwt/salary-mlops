@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>salary-mlops · predictor de salario</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M12 2l8.66 5v10L12 22l-8.66-5V7z%27 fill=%27%230b0f0c%27 stroke=%27%237cfc9a%27 stroke-width=%272%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="scanlines" aria-hidden="true"></div>
+<main class="shell">
+
+<header class="topbar">
+  <h1 class="brand">salary-mlops<span class="caret" aria-hidden="true">▌</span>
+    <span class="subtitle">¿este desarrollador gana más de <span id="threshold">$67.666</span> al año?</span>
+  </h1>
+  <div class="chips">
+    <span class="chip"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><strong id="model-alias">@…</strong> v<strong id="model-version">…</strong></span>
+    <span class="chip">run <strong id="model-run">…</strong></span>
+    <span class="chip">accuracy <strong id="model-accuracy">…</strong></span>
+    <span class="status" id="api-status" role="status"><span class="dot" aria-hidden="true"></span><span id="api-status-text">conectando…</span></span>
+    <button type="button" class="ghost small" id="motion-toggle" aria-pressed="false">❚❚ animación</button>
+  </div>
+</header>
+
+<div class="columns">
+  <form class="panel" id="profile-form">
+    <fieldset>
+      <legend>[1] PERFIL</legend>
+      <label class="range">
+        <span>años programando <output id="years_coding-value">20</output></span>
+        <input type="range" id="years_coding" name="years_coding" min="0" max="60" value="20">
+      </label>
+      <label class="range">
+        <span>experiencia laboral <output id="work_experience-value">18</output></span>
+        <input type="range" id="work_experience" name="work_experience" min="0" max="60" value="18">
+      </label>
+      <label class="field"><span>país</span><select name="country" required></select></label>
+      <label class="field"><span>educación</span><select name="education" required></select></label>
+      <label class="field"><span>modalidad</span><select name="remote_work" required></select></label>
+      <label class="field"><span>tamaño de empresa</span><select name="org_size" required></select></label>
+      <label class="field"><span>edad</span><select name="age" required></select></label>
+      <fieldset class="choices">
+        <legend>uso de IA</legend>
+        <div class="choice-row" id="ai_usage-choices"></div>
+      </fieldset>
+      <button type="submit" class="primary" id="predict-button">▶ PREDECIR <span class="key">[ENTER]</span></button>
+    </fieldset>
+  </form>
+
+  <div class="stack">
+    <section class="panel" aria-labelledby="prediction-title">
+      <h2 class="legend" id="prediction-title">[2] PREDICCIÓN</h2>
+      <div id="prediction" aria-live="polite">
+        <p class="hint" id="prediction-empty">Completa el perfil y presiona PREDECIR.</p>
+        <div class="result" id="prediction-result" hidden>
+          <div class="headline">
+            <span class="probability" id="probability">0%</span>
+            <span class="verdict" id="verdict"></span>
+          </div>
+          <p class="ascii-bar" id="probability-bar" aria-hidden="true"></p>
+          <p class="served"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l8.66 5v10L12 22l-8.66-5V7z"/><path d="M8 10l4 2.3 4-2.3M12 12.3V17"/></svg>respondió <strong id="served-by"></strong></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="why-title">
+      <h2 class="legend" id="why-title">[3] POR QUÉ · aporte de cada variable</h2>
+      <p class="hint" id="why-empty">Aparece después de la primera predicción.</p>
+      <ul class="contributions" id="contributions"></ul>
+      <p class="hint legend-note"><span class="up">▲ █</span> sube la probabilidad · <span class="down">▼ ▒</span> la baja · en log-odds</p>
+    </section>
+  </div>
+</div>
+
+<section class="panel" aria-labelledby="cluster-title">
+  <h2 class="legend" id="cluster-title">[4] CLÚSTER · tráfico entre réplicas</h2>
+  <div class="topology">
+    <div class="service">
+      <span class="service-name"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5v4M12 11.5 6.5 17M12 11.5l5.5 5.5"/></svg>Service</span>
+      <span id="traffic-summary">sin tráfico todavía</span>
+    </div>
+    <ul class="pods" id="pods" aria-live="polite"></ul>
+  </div>
+  <div class="actions">
+    <button type="button" class="ghost" id="fire-button"><span id="fire-label">⟳ ENVIAR 50 PETICIONES</span> <span class="key">[F9]</span></button>
+    <span class="hint" id="burst-status" role="status">Envía 50 predicciones al Service y cuenta qué pod respondió cada una.</span>
+  </div>
+  <div class="progress" aria-hidden="true"><span id="burst-progress"></span></div>
+  <div class="log-panel">
+    <p class="log-title">registro · últimas respuestas (la más nueva arriba)</p>
+    <ol class="request-log" id="request-log"><li class="empty">$ esperando peticiones…</li></ol>
+  </div>
+</section>
+
+<footer class="footer">
+  <span>ENTER predecir · F9 enviar · TAB navegar</span>
+  <span id="registry-uri">models:/salary-classifier@champion</span>
+</footer>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

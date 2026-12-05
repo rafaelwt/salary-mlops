@@ -50,14 +50,6 @@ flowchart LR
 | Selección | Mayor accuracy; **desempate por ROC-AUC** | Los dos mejores runs empataron en 0.8288 |
 | Versionado | Alias (`@champion`, `@challenger`), no stages | MLflow 3 reemplazó los stages por alias |
 
-### Guion de la demo en vivo de MLflow (sección 3.4)
-
-1. Abrir `http://localhost:5000` → experimento **salary-classifier**: cada run es una combinación de `C` y regularización.
-2. Ordenar por la columna **accuracy** (descendente) y filtrar, por ejemplo `params.regularization = "l2"`.
-3. Seleccionar los 3 mejores runs → **Compare** → mostrar que con `C` ≥ 1 la accuracy se estabiliza en ~0.828 y que el empate se resolvió por ROC-AUC.
-4. Abrir **Models → salary-classifier**: versión 2 con alias `champion` (la que sirve el clúster) y versión 1 con `challenger`.
-5. Mostrar el experimento **drift-monitoring**: la métrica `simulated_accuracy` por lote.
-
 ## Fase 2 · Docker
 
 | Tema | Decisión | Por qué |
@@ -130,6 +122,19 @@ Mientras tanto, el equipo:
 3. Trata un data drift en ROJO como motivo de **investigación**, no de reentrenamiento automático (2025 lo demuestra).
 4. Reentrena cuando llega la encuesta anual, registra el modelo nuevo como `@challenger` y solo mueve `@champion` si lo supera.
 
+## Sección 7 · Web (puntos extra)
+
+La página la sirve **la misma API que corre en los pods** (`GET /` + `/static/`), así que cada clic pasa por el Service de Kubernetes: no existe un proceso local que la sirva.
+
+| Tema | Decisión | Por qué |
+|---|---|---|
+| Stack | HTML + CSS + JavaScript sin frameworks ni CDN | Cero dependencias nuevas; la imagen sigue siendo una sola |
+| Rutas | Solo relativas (`/api/model`, `/api/predict`) | Funciona igual por NodePort, Ingress o `minikube service` |
+| Paneles | Perfil · Predicción (pod que respondió) · Por qué (aporte por variable) · Clúster (50 peticiones repartidas) | Muestra trazabilidad del modelo y balanceo entre réplicas |
+| Balanceo visible | `/api/predict` responde con `Connection: close` | kube-proxy balancea **por conexión**: con keep-alive el navegador mandaría todo a 1-2 pods |
+| Accesibilidad | Texto ≥ 7:1 (AAA), bordes ≥ 3:1, ▲/▼ además del color, objetivos de 44 px, animaciones pausables y `prefers-reduced-motion` | WCAG 2.1 / 2.2 |
+| Seguridad | Los datos de la API se insertan con `textContent` | Sin inyección de HTML |
+
 ## Limitaciones conocidas
 
 | Limitación | Impacto | Mitigación posible |
@@ -137,3 +142,21 @@ Mientras tanto, el equipo:
 | MLflow corre en el host con SQLite | Si el host se apaga, pods nuevos no pueden arrancar (los que ya corren siguen sirviendo) | MLflow en el clúster con base de datos y almacenamiento persistente |
 | Accuracy 0.83 | El salario depende de factores que la encuesta no mide | Fuera del alcance: el proyecto evalúa la ingeniería |
 | `uses_ai` resta probabilidad | Es correlación: en 2024 los que más usaban IA eran más jóvenes | Explicarlo, no interpretarlo como causa |
+
+## Evidencias
+
+| Sección | Qué demuestra | Archivo |
+|---|---|---|
+| 3 · MLflow | 8 runs ordenados por accuracy, con versiones del registry enlazadas | [`mlflow-1-runs.png`](evidence/mlflow-1-runs.png) |
+| 3 · MLflow | Comparación de los 3 mejores runs | [`mlflow-2-compare.png`](evidence/mlflow-2-compare.png) |
+| 3 · MLflow | Registry: v2 `@champion`, v1 `@challenger`, cada una con su `run_id` | [`mlflow-3-registry.png`](evidence/mlflow-3-registry.png) |
+| 5 · Kubernetes | 3 réplicas en Running | [`k8s-1-replicas.png`](evidence/k8s-1-replicas.png) |
+| 5 · Kubernetes | Tráfico repartido entre réplicas | [`k8s-2-trafico.png`](evidence/k8s-2-trafico.png) |
+| 5 · Kubernetes | Autorreparación al borrar un pod | [`k8s-3-autorreparacion.png`](evidence/k8s-3-autorreparacion.png) |
+| 5 · Kubernetes | Escalado a 5 y vuelta a 3 | [`k8s-4-escalado-5.png`](evidence/k8s-4-escalado-5.png) · [`k8s-4-escalado-3.png`](evidence/k8s-4-escalado-3.png) |
+| 5 · Kubernetes | Registro completo de las 4 demostraciones | [`k8s-demo.log`](evidence/k8s-demo.log) |
+| 6.1 · Data drift | Mismo origen → GREEN (exit 0) | [`drift-1-verde.png`](evidence/drift-1-verde.png) |
+| 6.1 · Data drift | Encuesta 2025 → RED (exit 1) | [`drift-2-rojo-2025.png`](evidence/drift-2-rojo-2025.png) |
+| 6.2 · Concept drift | Accuracy por lote, umbral y alarma | [`concept_drift.png`](drift/concept_drift.png) |
+| 7 · Web | Predicción servida por un pod, con explicación por variable | [`web-1-prediccion.png`](evidence/web-1-prediccion.png) |
+| 7 · Web | 50 peticiones repartidas entre los 3 pods, registro por respuesta | [`web-2-cluster.png`](evidence/web-2-cluster.png) |

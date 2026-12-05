@@ -105,3 +105,37 @@ def test_predict_rejects_missing_feature(client):
     incomplete_profile = {key: value for key, value in DEVELOPER_PROFILE.items() if key != "age"}
 
     assert client.post("/api/predict", json=incomplete_profile).status_code == 422
+
+
+def test_root_serves_web_ui(client):
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert 'src="/static/app.js"' in response.text
+
+
+@pytest.mark.parametrize(
+    ("path", "content_type"),
+    [("/static/app.js", "text/javascript"), ("/static/app.css", "text/css")],
+)
+def test_static_assets_are_served(client, path, content_type):
+    response = client.get(path)
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith(content_type)
+
+
+def test_web_ui_consumes_only_relative_api_paths(client):
+    script = client.get("/static/app.js").text
+
+    assert "/api/predict" in script
+    assert "/api/model" in script
+    for hardcoded_host in ("localhost", "127.0.0.1", ":5000", ":8000", ":30080"):
+        assert hardcoded_host not in script
+
+
+def test_predict_closes_connection_so_kubernetes_balances_each_request(client):
+    response = client.post("/api/predict", json=DEVELOPER_PROFILE)
+
+    assert response.headers["connection"] == "close"

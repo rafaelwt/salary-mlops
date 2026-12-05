@@ -2,9 +2,12 @@ import os
 import socket
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import pandas as pd
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from salary_api.explanation import category_options, explain_prediction
@@ -13,6 +16,7 @@ from salary_model.data_preparation import FEATURE_COLUMNS
 
 MAX_YEARS = 60
 HIGH_SALARY_PROBABILITY_CUTOFF = 0.5
+STATIC_DIRECTORY = Path(__file__).parent / "static"
 
 
 class DeveloperProfile(BaseModel):
@@ -47,8 +51,14 @@ def create_app(load_serving_model: Callable[[], ServingModel]) -> FastAPI:
 
     application = FastAPI(title="Salary classifier API", lifespan=lifespan)
 
+    application.mount("/static", StaticFiles(directory=STATIC_DIRECTORY), name="static")
+
     def serving_model_of(request: Request) -> ServingModel:
         return request.app.state.serving_model
+
+    @application.get("/", include_in_schema=False)
+    def web_ui() -> FileResponse:
+        return FileResponse(STATIC_DIRECTORY / "index.html")
 
     @application.get("/health")
     def health() -> dict:
@@ -67,7 +77,8 @@ def create_app(load_serving_model: Callable[[], ServingModel]) -> FastAPI:
         }
 
     @application.post("/api/predict")
-    def predict(profile: DeveloperProfile, request: Request) -> dict:
+    def predict(profile: DeveloperProfile, request: Request, response: Response) -> dict:
+        response.headers["Connection"] = "close"
         serving_model = serving_model_of(request)
         profile_frame = pd.DataFrame([profile.model_dump()])[FEATURE_COLUMNS]
         probability = float(serving_model.pipeline.predict_proba(profile_frame)[0, 1])

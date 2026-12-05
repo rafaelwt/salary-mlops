@@ -1,0 +1,454 @@
+"use strict";
+
+const BURST_SIZE = 50;
+const BURST_CONCURRENCY = 5;
+const BAR_WIDTH = 20;
+const CONTRIBUTION_BAR_WIDTH = 20;
+const POD_BAR_WIDTH = 12;
+const LOG_LINES = 8;
+const DEMO_PACING_MS = 150;
+
+const DEFAULT_PROFILE = {
+  country: "Germany",
+  education: "master",
+  remote_work: "remote",
+  org_size: "20_to_99",
+  age: "35_44",
+  ai_usage: "uses_ai",
+};
+
+const FEATURE_LABELS = {
+  years_coding: "años programando",
+  work_experience: "experiencia laboral",
+  country: "país",
+  education: "educación",
+  remote_work: "modalidad",
+  org_size: "tamaño de empresa",
+  age: "edad",
+  ai_usage: "uso de IA",
+};
+
+const OPTION_LABELS = {
+  education: {
+    primary: "primaria",
+    secondary: "secundaria",
+    some_college: "universidad incompleta",
+    associate: "técnico superior",
+    bachelor: "licenciatura",
+    master: "maestría",
+    professional_or_doctorate: "doctorado o profesional",
+    other: "otra",
+  },
+  remote_work: {
+    remote: "remoto",
+    hybrid: "híbrido",
+    in_person: "presencial",
+    unknown: "sin dato",
+  },
+  org_size: {
+    freelancer: "independiente",
+    under_20: "menos de 20",
+    "20_to_99": "20 a 99",
+    "100_to_499": "100 a 499",
+    "500_to_999": "500 a 999",
+    "1000_to_4999": "1.000 a 4.999",
+    "5000_to_9999": "5.000 a 9.999",
+    "10000_or_more": "10.000 o más",
+    unknown: "sin dato",
+  },
+  age: {
+    under_18: "menos de 18",
+    "18_24": "18 a 24 años",
+    "25_34": "25 a 34 años",
+    "35_44": "35 a 44 años",
+    "45_54": "45 a 54 años",
+    "55_64": "55 a 64 años",
+    "65_or_older": "65 o más",
+    unknown: "sin dato",
+  },
+  ai_usage: {
+    uses_ai: "usa IA",
+    plans_to_use_ai: "planea usar",
+    does_not_use_ai: "no usa",
+  },
+};
+
+const OPTION_ORDER = {
+  education: Object.keys(OPTION_LABELS.education),
+  remote_work: Object.keys(OPTION_LABELS.remote_work),
+  org_size: Object.keys(OPTION_LABELS.org_size),
+  age: Object.keys(OPTION_LABELS.age),
+  ai_usage: Object.keys(OPTION_LABELS.ai_usage),
+};
+
+const usdFormatter = new Intl.NumberFormat("es", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const podTraffic = new Map();
+let failedRequests = 0;
+let lastHitPod = null;
+
+const byId = (id) => document.getElementById(id);
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function labelOf(feature, value) {
+  return OPTION_LABELS[feature]?.[value] ?? value;
+}
+
+function sortedOptions(feature, options) {
+  const order = OPTION_ORDER[feature];
+  if (!order) return [...options].sort((a, b) => a.localeCompare(b));
+  const rank = (value) => (order.includes(value) ? order.indexOf(value) : order.length);
+  return [...options].sort((a, b) => rank(a) - rank(b));
+}
+
+function asciiBar(fraction, width, filled = "█", empty = "░") {
+  const cells = Math.round(Math.min(Math.max(fraction, 0), 1) * width);
+  return filled.repeat(cells) + empty.repeat(width - cells);
+}
+
+function shortRunId(runId) {
+  return runId ? runId.slice(0, 8) : "—";
+}
+
+async function requestJson(path, options = {}) {
+  const response = await fetch(path, { cache: "no-store", ...options });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} en ${path}`);
+  }
+  return response.json();
+}
+
+function setStatus(state, text) {
+  const status = byId("api-status");
+  status.classList.remove("online", "offline");
+  if (state) status.classList.add(state);
+  byId("api-status-text").textContent = text;
+}
+
+function fillSelect(select, feature, options) {
+  select.replaceChildren(
+    ...sortedOptions(feature, options).map((value) => new Option(labelOf(feature, value), value)),
+  );
+  const preferred = DEFAULT_PROFILE[feature];
+  select.value = options.includes(preferred) ? preferred : select.options[0]?.value ?? "";
+}
+
+function fillChoices(container, feature, options) {
+  const preferred = options.includes(DEFAULT_PROFILE[feature]) ? DEFAULT_PROFILE[feature] : options[0];
+  container.replaceChildren(
+    ...sortedOptions(feature, options).map((value) => {
+      const label = document.createElement("label");
+      label.className = "choice";
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = feature;
+      input.value = value;
+      input.required = true;
+      input.checked = value === preferred;
+      label.append(input, ` ${labelOf(feature, value)}`);
+      return label;
+    }),
+  );
+}
+
+function renderModel(model) {
+  byId("model-alias").textContent = `@${model.alias}`;
+  byId("model-version").textContent = model.version;
+  byId("model-run").textContent = shortRunId(model.run_id);
+  byId("model-accuracy").textContent = Number(model.metrics?.accuracy ?? NaN).toFixed(3);
+  byId("threshold").textContent = usdFormatter.format(model.salary_threshold_usd);
+  byId("registry-uri").textContent = model.registry_uri;
+
+  const form = byId("profile-form");
+  for (const [feature, options] of Object.entries(model.feature_options)) {
+    if (feature === "ai_usage") {
+      fillChoices(byId("ai_usage-choices"), feature, options);
+    } else if (form.elements[feature]) {
+      fillSelect(form.elements[feature], feature, options);
+    }
+  }
+}
+
+function readProfile() {
+  const data = new FormData(byId("profile-form"));
+  const profile = Object.fromEntries(data.entries());
+  profile.years_coding = Number(profile.years_coding);
+  profile.work_experience = Number(profile.work_experience);
+  return profile;
+}
+
+function postPrediction(profile) {
+  return requestJson("/api/predict", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(profile),
+  });
+}
+
+function renderPrediction(prediction) {
+  const probability = prediction.high_salary_probability;
+  const isHigh = prediction.high_salary;
+  const threshold = usdFormatter.format(prediction.salary_threshold_usd);
+
+  byId("prediction-empty").hidden = true;
+  const result = byId("prediction-result");
+  result.hidden = false;
+  result.classList.remove("fresh");
+  void result.offsetWidth;
+  result.classList.add("fresh");
+
+  const probabilityNode = byId("probability");
+  probabilityNode.textContent = `${(probability * 100).toFixed(1)}%`;
+  probabilityNode.classList.toggle("low", !isHigh);
+
+  byId("verdict").textContent = isHigh
+    ? `▲ SALARIO ALTO · supera ${threshold}`
+    : `▼ SALARIO BAJO · no supera ${threshold}`;
+
+  const bar = byId("probability-bar");
+  bar.textContent = `[${asciiBar(probability, BAR_WIDTH)}] ${probability.toFixed(3)}`;
+  bar.classList.toggle("low", !isHigh);
+
+  byId("served-by").textContent = prediction.served_by_pod;
+  renderContributions(prediction.contributions);
+}
+
+function renderContributions(contributions) {
+  byId("why-empty").hidden = true;
+  const largest = Math.max(...contributions.map((item) => Math.abs(item.contribution)), 1e-9);
+  byId("contributions").replaceChildren(
+    ...contributions.map(({ feature, contribution }) => {
+      const raises = contribution >= 0;
+      const item = document.createElement("li");
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = FEATURE_LABELS[feature] ?? feature;
+      const value = document.createElement("span");
+      value.className = `value ${raises ? "up" : "down"}`;
+      const cells = Math.max(1, Math.round((Math.abs(contribution) / largest) * CONTRIBUTION_BAR_WIDTH));
+      const sign = raises ? "+" : "−";
+      value.textContent = `${raises ? "▲" : "▼"} ${sign}${Math.abs(contribution).toFixed(2)} ${(raises ? "█" : "▒").repeat(cells)}`;
+      item.append(name, value);
+      return item;
+    }),
+  );
+}
+
+function hexIcon() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  for (const d of ["M12 2l8.66 5v10L12 22l-8.66-5V7z", "M8 10l4 2.3 4-2.3M12 12.3V17"]) {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+function renderTraffic() {
+  const total = [...podTraffic.values()].reduce((sum, count) => sum + count, 0);
+  const errorText = failedRequests === 1 ? "1 error" : `${failedRequests} errores`;
+  byId("traffic-summary").textContent = total + failedRequests === 0
+    ? "sin tráfico todavía"
+    : `${total} respuestas · ${errorText} · ${podTraffic.size} pods`;
+
+  const pods = byId("pods");
+  if (podTraffic.size === 0) {
+    const empty = document.createElement("li");
+    empty.className = "empty";
+    empty.textContent = "Presiona ENVIAR para ver cómo el Service reparte las peticiones.";
+    pods.replaceChildren(empty);
+    return;
+  }
+
+  const busiest = Math.max(...podTraffic.values());
+  const rows = [...podTraffic.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([podName, count]) => {
+      const row = document.createElement("li");
+      row.className = "pod";
+
+      const wire = document.createElement("div");
+      wire.className = "wire";
+      wire.setAttribute("aria-hidden", "true");
+      const packet = document.createElement("span");
+      packet.className = "packet";
+      packet.style.setProperty("--speed", `${(1.2 + (1 - count / busiest) * 1.4).toFixed(2)}s`);
+      wire.append(packet);
+
+      const card = document.createElement("div");
+      card.className = podName === lastHitPod ? "pod-card hit" : "pod-card";
+      const name = document.createElement("span");
+      name.className = "pod-name";
+      name.title = podName;
+      const splitAt = podName.lastIndexOf("-") + 1;
+      const prefix = document.createElement("span");
+      prefix.className = "pod-prefix";
+      prefix.textContent = podName.slice(0, splitAt);
+      const suffix = document.createElement("span");
+      suffix.className = "pod-suffix";
+      suffix.textContent = podName.slice(splitAt);
+      name.append(prefix, suffix);
+      const bar = document.createElement("span");
+      bar.className = "pod-bar";
+      bar.setAttribute("aria-hidden", "true");
+      bar.textContent = "█".repeat(Math.max(1, Math.round((count / busiest) * POD_BAR_WIDTH)));
+      const countNode = document.createElement("span");
+      countNode.className = "pod-count";
+      countNode.textContent = count;
+      countNode.setAttribute("aria-label", `${count} respuestas`);
+      card.append(hexIcon(), name, bar, countNode);
+
+      row.append(wire, card);
+      return row;
+    });
+  pods.replaceChildren(...rows);
+}
+
+function podSuffix(podName) {
+  return podName.slice(podName.lastIndexOf("-") + 1);
+}
+
+function logResponse(sequence, podName, statusText, elapsedMs, failed) {
+  const log = byId("request-log");
+  log.querySelector(".empty")?.remove();
+  const line = document.createElement("li");
+  const seq = document.createElement("span");
+  seq.className = "seq";
+  seq.textContent = `#${String(sequence).padStart(2, "0")}`;
+  const target = document.createElement("span");
+  target.className = "target";
+  target.textContent = failed ? "→ sin respuesta" : `→ pod …${podSuffix(podName)}`;
+  target.title = podName ?? "";
+  const code = document.createElement("span");
+  code.className = failed ? "code failed" : "code";
+  code.textContent = statusText;
+  const ms = document.createElement("span");
+  ms.className = "ms";
+  ms.textContent = `${Math.round(elapsedMs)} ms`;
+  line.append(seq, target, code, ms);
+  log.prepend(line);
+  while (log.children.length > LOG_LINES) log.lastElementChild.remove();
+}
+
+function setBurstProgress(done) {
+  byId("fire-label").textContent = done < BURST_SIZE ? `⟳ ENVIANDO ${done}/${BURST_SIZE}…` : "⟳ ENVIAR 50 PETICIONES";
+  byId("burst-progress").style.width = `${(done / BURST_SIZE) * 100}%`;
+}
+
+async function fireBurst() {
+  const button = byId("fire-button");
+  if (button.disabled) return;
+  button.disabled = true;
+  podTraffic.clear();
+  failedRequests = 0;
+  lastHitPod = null;
+  renderTraffic();
+  const status = byId("burst-status");
+  status.classList.remove("done", "error");
+  status.textContent = `Enviando ${BURST_SIZE} peticiones…`;
+  byId("request-log").replaceChildren();
+  setBurstProgress(0);
+
+  const profile = readProfile();
+  const started = performance.now();
+  let issued = 0;
+  let completed = 0;
+  const worker = async () => {
+    while (issued < BURST_SIZE) {
+      issued += 1;
+      const sequence = issued;
+      const requestStarted = performance.now();
+      try {
+        const prediction = await postPrediction(profile);
+        const podName = prediction.served_by_pod;
+        podTraffic.set(podName, (podTraffic.get(podName) ?? 0) + 1);
+        lastHitPod = podName;
+        logResponse(sequence, podName, "200", performance.now() - requestStarted, false);
+      } catch (error) {
+        failedRequests += 1;
+        logResponse(sequence, null, error.message.startsWith("HTTP") ? error.message.split(" ")[1] : "ERR", performance.now() - requestStarted, true);
+      }
+      completed += 1;
+      setBurstProgress(completed);
+      renderTraffic();
+      await pause(DEMO_PACING_MS);
+    }
+  };
+  await Promise.all(Array.from({ length: BURST_CONCURRENCY }, worker));
+
+  const seconds = ((performance.now() - started) / 1000).toFixed(1);
+  const ok = BURST_SIZE - failedRequests;
+  status.textContent = failedRequests === 0
+    ? `✓ ${ok}/${BURST_SIZE} completadas en ${seconds} s (a ritmo de demo) · repartidas entre ${podTraffic.size} pods`
+    : `⚠ ${ok}/${BURST_SIZE} completadas, ${failedRequests} fallaron · ${seconds} s`;
+  status.classList.add(failedRequests === 0 ? "done" : "error");
+  setBurstProgress(BURST_SIZE);
+  button.disabled = false;
+}
+
+async function submitPrediction(event) {
+  event.preventDefault();
+  const button = byId("predict-button");
+  button.disabled = true;
+  try {
+    renderPrediction(await postPrediction(readProfile()));
+    setStatus("online", "API en línea");
+  } catch (error) {
+    byId("prediction-empty").hidden = false;
+    byId("prediction-empty").textContent = `No se pudo predecir: ${error.message}`;
+    byId("prediction-empty").classList.add("error");
+    setStatus("offline", "API sin respuesta");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function bindRangeOutputs() {
+  for (const id of ["years_coding", "work_experience"]) {
+    const input = byId(id);
+    const output = byId(`${id}-value`);
+    input.addEventListener("input", () => {
+      output.textContent = input.value;
+    });
+  }
+}
+
+function bindMotionToggle() {
+  const toggle = byId("motion-toggle");
+  toggle.addEventListener("click", () => {
+    const paused = document.body.classList.toggle("paused");
+    toggle.setAttribute("aria-pressed", String(paused));
+    toggle.textContent = paused ? "▶ animación" : "❚❚ animación";
+  });
+}
+
+function bindShortcuts() {
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "F9") {
+      event.preventDefault();
+      fireBurst();
+    }
+  });
+}
+
+async function start() {
+  bindRangeOutputs();
+  bindMotionToggle();
+  bindShortcuts();
+  byId("profile-form").addEventListener("submit", submitPrediction);
+  byId("fire-button").addEventListener("click", fireBurst);
+  renderTraffic();
+
+  try {
+    renderModel(await requestJson("/api/model"));
+    setStatus("online", "API en línea");
+  } catch (error) {
+    setStatus("offline", "API sin respuesta");
+    byId("prediction-empty").textContent = `No se pudo leer el modelo: ${error.message}`;
+    byId("prediction-empty").classList.add("error");
+  }
+}
+
+start();
