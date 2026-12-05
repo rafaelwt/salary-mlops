@@ -47,4 +47,3 @@ k8s-deploy:
 k8s-demo:
 	mkdir -p docs/evidence
 	./scripts/k8s_demo.sh | tee docs/evidence/k8s-demo.log
-	$(PYTHON) scripts/render_terminal_evidence.py docs/evidence/k8s-demo.log docs/evidence k8s
