@@ -150,3 +150,21 @@ La página la sirve **la misma API que corre en los pods** (`GET /` + `/static/`
 | MLflow corre en el host con SQLite | Si el host se apaga, pods nuevos no pueden arrancar (los que ya corren siguen sirviendo) | MLflow en el clúster con base de datos y almacenamiento persistente |
 | Accuracy 0.83 | El salario depende de factores que la encuesta no mide | Fuera del alcance: el proyecto evalúa la ingeniería |
 | `uses_ai` resta probabilidad | Es correlación: en 2024 los que más usaban IA eran más jóvenes | Explicarlo, no interpretarlo como causa |
+
+## Evidencias
+
+| Sección | Qué demuestra | Archivo |
+|---|---|---|
+| 3 · MLflow | 8 runs ordenados por accuracy, con versiones del registry enlazadas | [`mlflow-1-runs.png`](evidence/mlflow-1-runs.png) |
+| 3 · MLflow | Comparación de los 3 mejores runs | [`mlflow-2-compare.png`](evidence/mlflow-2-compare.png) |
+| 3 · MLflow | Registry: v2 `@champion`, v1 `@challenger`, cada una con su `run_id` | [`mlflow-3-registry.png`](evidence/mlflow-3-registry.png) |
+| 5 · Kubernetes | 3 réplicas en Running | [`k8s-1-replicas.png`](evidence/k8s-1-replicas.png) |
+| 5 · Kubernetes | Tráfico repartido entre réplicas | [`k8s-2-trafico.png`](evidence/k8s-2-trafico.png) |
+| 5 · Kubernetes | Autorreparación al borrar un pod | [`k8s-3-autorreparacion.png`](evidence/k8s-3-autorreparacion.png) |
+| 5 · Kubernetes | Escalado a 5 y vuelta a 3 | [`k8s-4-escalado-5.png`](evidence/k8s-4-escalado-5.png) · [`k8s-4-escalado-3.png`](evidence/k8s-4-escalado-3.png) |
+| 5 · Kubernetes | Registro completo de las 4 demostraciones | [`k8s-demo.log`](evidence/k8s-demo.log) |
+| 6.1 · Data drift | Mismo origen → GREEN (exit 0) | [`drift-1-verde.png`](evidence/drift-1-verde.png) |
+| 6.1 · Data drift | Encuesta 2025 → RED (exit 1) | [`drift-2-rojo-2025.png`](evidence/drift-2-rojo-2025.png) |
+| 6.2 · Concept drift | Accuracy por lote, umbral y alarma | [`concept_drift.png`](drift/concept_drift.png) |
+| 7 · Web | Predicción servida por un pod, con explicación por variable | [`web-1-prediccion.png`](evidence/web-1-prediccion.png) |
+| 7 · Web | 50 peticiones repartidas entre los 3 pods, registro por respuesta | [`web-2-cluster.png`](evidence/web-2-cluster.png) |
