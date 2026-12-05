@@ -67,4 +67,4 @@ Proyecto individual: todos los componentes los construyó un solo integrante. El
 
 ## Siguiente paso
 
-Lee [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el porqué de cada decisión y el guion de la demo en vivo de MLflow.
+Lee [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) para el porqué de cada decisión y las evidencias de cada sección.

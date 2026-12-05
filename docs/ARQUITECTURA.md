@@ -50,14 +50,6 @@ flowchart LR
 | Selección | Mayor accuracy; **desempate por ROC-AUC** | Los dos mejores runs empataron en 0.8288 |
 | Versionado | Alias (`@champion`, `@challenger`), no stages | MLflow 3 reemplazó los stages por alias |
 
-### Guion de la demo en vivo de MLflow (sección 3.4)
-
-1. Abrir `http://localhost:5000` → experimento **salary-classifier**: cada run es una combinación de `C` y regularización.
-2. Ordenar por la columna **accuracy** (descendente) y filtrar, por ejemplo `params.regularization = "l2"`.
-3. Seleccionar los 3 mejores runs → **Compare** → mostrar que con `C` ≥ 1 la accuracy se estabiliza en ~0.828 y que el empate se resolvió por ROC-AUC.
-4. Abrir **Models → salary-classifier**: versión 2 con alias `champion` (la que sirve el clúster) y versión 1 con `challenger`.
-5. Mostrar el experimento **drift-monitoring**: la métrica `simulated_accuracy` por lote.
-
 ## Fase 2 · Docker
 
 | Tema | Decisión | Por qué |
