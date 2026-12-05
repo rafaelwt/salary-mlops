@@ -314,6 +314,7 @@ select {
   }
 
   ::picker(select) {
+    width: anchor-size(width);
     background: var(--panel);
     color: var(--bright);
     border: 1px solid var(--border);
@@ -331,6 +332,8 @@ select {
     background: transparent;
     color: var(--bright);
     cursor: pointer;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   select option:checked {
