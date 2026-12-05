@@ -84,8 +84,13 @@
     <ul class="pods" id="pods" aria-live="polite"></ul>
   </div>
   <div class="actions">
-    <button type="button" class="ghost" id="fire-button">⟳ ENVIAR 50 PETICIONES <span class="key">[F9]</span></button>
-    <span class="hint">cada respuesta indica qué pod la atendió</span>
+    <button type="button" class="ghost" id="fire-button"><span id="fire-label">⟳ ENVIAR 50 PETICIONES</span> <span class="key">[F9]</span></button>
+    <span class="hint" id="burst-status" role="status">Envía 50 predicciones al Service y cuenta qué pod respondió cada una.</span>
+  </div>
+  <div class="progress" aria-hidden="true"><span id="burst-progress"></span></div>
+  <div class="log-panel">
+    <p class="log-title">registro · últimas respuestas (la más nueva arriba)</p>
+    <ol class="request-log" id="request-log"><li class="empty">$ esperando peticiones…</li></ol>
   </div>
 </section>
 

@@ -5,6 +5,8 @@ const BURST_CONCURRENCY = 5;
 const BAR_WIDTH = 20;
 const CONTRIBUTION_BAR_WIDTH = 20;
 const POD_BAR_WIDTH = 12;
+const LOG_LINES = 8;
+const DEMO_PACING_MS = 150;
 
 const DEFAULT_PROFILE = {
   country: "Germany",
@@ -82,8 +84,10 @@ const OPTION_ORDER = {
 const usdFormatter = new Intl.NumberFormat("es", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const podTraffic = new Map();
 let failedRequests = 0;
+let lastHitPod = null;
 
 const byId = (id) => document.getElementById(id);
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function labelOf(feature, value) {
   return OPTION_LABELS[feature]?.[value] ?? value;
@@ -274,7 +278,7 @@ function renderTraffic() {
       wire.append(packet);
 
       const card = document.createElement("div");
-      card.className = "pod-card";
+      card.className = podName === lastHitPod ? "pod-card hit" : "pod-card";
       const name = document.createElement("span");
       name.className = "pod-name";
       name.title = podName;
@@ -302,29 +306,85 @@ function renderTraffic() {
   pods.replaceChildren(...rows);
 }
 
+function podSuffix(podName) {
+  return podName.slice(podName.lastIndexOf("-") + 1);
+}
+
+function logResponse(sequence, podName, statusText, elapsedMs, failed) {
+  const log = byId("request-log");
+  log.querySelector(".empty")?.remove();
+  const line = document.createElement("li");
+  const seq = document.createElement("span");
+  seq.className = "seq";
+  seq.textContent = `#${String(sequence).padStart(2, "0")}`;
+  const target = document.createElement("span");
+  target.className = "target";
+  target.textContent = failed ? "→ sin respuesta" : `→ pod …${podSuffix(podName)}`;
+  target.title = podName ?? "";
+  const code = document.createElement("span");
+  code.className = failed ? "code failed" : "code";
+  code.textContent = statusText;
+  const ms = document.createElement("span");
+  ms.className = "ms";
+  ms.textContent = `${Math.round(elapsedMs)} ms`;
+  line.append(seq, target, code, ms);
+  log.prepend(line);
+  while (log.children.length > LOG_LINES) log.lastElementChild.remove();
+}
+
+function setBurstProgress(done) {
+  byId("fire-label").textContent = done < BURST_SIZE ? `⟳ ENVIANDO ${done}/${BURST_SIZE}…` : "⟳ ENVIAR 50 PETICIONES";
+  byId("burst-progress").style.width = `${(done / BURST_SIZE) * 100}%`;
+}
+
 async function fireBurst() {
   const button = byId("fire-button");
   if (button.disabled) return;
   button.disabled = true;
   podTraffic.clear();
   failedRequests = 0;
+  lastHitPod = null;
   renderTraffic();
+  const status = byId("burst-status");
+  status.classList.remove("done", "error");
+  status.textContent = `Enviando ${BURST_SIZE} peticiones…`;
+  byId("request-log").replaceChildren();
+  setBurstProgress(0);
 
   const profile = readProfile();
-  let pending = BURST_SIZE;
+  const started = performance.now();
+  let issued = 0;
+  let completed = 0;
   const worker = async () => {
-    while (pending > 0) {
-      pending -= 1;
+    while (issued < BURST_SIZE) {
+      issued += 1;
+      const sequence = issued;
+      const requestStarted = performance.now();
       try {
         const prediction = await postPrediction(profile);
-        podTraffic.set(prediction.served_by_pod, (podTraffic.get(prediction.served_by_pod) ?? 0) + 1);
-      } catch {
+        const podName = prediction.served_by_pod;
+        podTraffic.set(podName, (podTraffic.get(podName) ?? 0) + 1);
+        lastHitPod = podName;
+        logResponse(sequence, podName, "200", performance.now() - requestStarted, false);
+      } catch (error) {
         failedRequests += 1;
+        logResponse(sequence, null, error.message.startsWith("HTTP") ? error.message.split(" ")[1] : "ERR", performance.now() - requestStarted, true);
       }
+      completed += 1;
+      setBurstProgress(completed);
       renderTraffic();
+      await pause(DEMO_PACING_MS);
     }
   };
   await Promise.all(Array.from({ length: BURST_CONCURRENCY }, worker));
+
+  const seconds = ((performance.now() - started) / 1000).toFixed(1);
+  const ok = BURST_SIZE - failedRequests;
+  status.textContent = failedRequests === 0
+    ? `✓ ${ok}/${BURST_SIZE} completadas en ${seconds} s (a ritmo de demo) · repartidas entre ${podTraffic.size} pods`
+    : `⚠ ${ok}/${BURST_SIZE} completadas, ${failedRequests} fallaron · ${seconds} s`;
+  status.classList.add(failedRequests === 0 ? "done" : "error");
+  setBurstProgress(BURST_SIZE);
   button.disabled = false;
 }
 
