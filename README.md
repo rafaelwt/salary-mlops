@@ -61,7 +61,7 @@ Proyecto individual: todos los componentes los construyó un solo integrante. El
 
 | Integrante | Componentes | PRs |
 |---|---|---|
-| Rodolf Rafael Wayar Tateishi (`rafaelwt`) | Datos, MLflow, API, Docker, Kubernetes, drift, documentación | [#1](https://github.com/rafaelwt/salary-mlops/pull/1) · [#2](https://github.com/rafaelwt/salary-mlops/pull/2) · [#3](https://github.com/rafaelwt/salary-mlops/pull/3) · [#4](https://github.com/rafaelwt/salary-mlops/pull/4) |
+| Rodolfo Rafael Wayar Tateishi (`rafaelwt`) | Datos, MLflow, API, Docker, Kubernetes, drift, documentación | [#1](https://github.com/rafaelwt/salary-mlops/pull/1) · [#2](https://github.com/rafaelwt/salary-mlops/pull/2) · [#3](https://github.com/rafaelwt/salary-mlops/pull/3) · [#4](https://github.com/rafaelwt/salary-mlops/pull/4) |
 
 ## Siguiente paso
 
