@@ -96,8 +96,6 @@ tests/                  # Tests de datos, entrenamiento, registry, API y drift
 
 ## Primeros pasos
 
-> ⚠️ Setup no verificado en entorno limpio. Probado por última vez: 2026-12 · Linux + Docker 29 + minikube 1.39 + kubectl 1.37.
-
 ### Requisitos
 
 - Python 3.12 y [uv](https://docs.astral.sh/uv/)
@@ -105,18 +103,28 @@ tests/                  # Tests de datos, entrenamiento, registry, API y drift
 - minikube y kubectl
 - `make`
 
-### Instalación
+### Inicio rápido
 
 ```bash
 git clone https://github.com/rafaelwt/salary-mlops.git
 cd salary-mlops
+make up
+```
+
+`make up` instala las dependencias, levanta MLflow en segundo plano, entrena y registra el modelo, arranca minikube, construye la imagen y despliega en Kubernetes. Al final imprime las URLs de la web, Swagger y MLflow. Desde cero tarda alrededor de un minuto; si se vuelve a ejecutar, salta lo que ya está hecho. `make down` borra el despliegue y detiene el MLflow que levantó.
+
+En un entorno nuevo los run IDs serán distintos de los documentados; las métricas son las mismas porque el entrenamiento usa una semilla fija.
+
+### Paso a paso
+
+```bash
 make install          # crea .venv e instala las dependencias fijadas
 make test             # todos los tests deben pasar
 ```
 
 Los datos procesados ya están en `data/processed/`. Para regenerarlos desde cero: `make download-data` (~290 MB) y `make prepare-data`.
 
-### Entrenar y registrar
+#### Entrenar y registrar
 
 ```bash
 make mlflow           # en otra terminal; queda corriendo en http://localhost:5000
@@ -124,7 +132,7 @@ make train            # 8 runs en el experimento salary-classifier
 make register         # versión 1 → @challenger, versión 2 → @champion
 ```
 
-### Desplegar
+#### Desplegar
 
 ```bash
 minikube start
@@ -163,6 +171,8 @@ Variables de `make`: `IMAGE` (por defecto `salary-api:0.2.0`), `API_PORT` (`8000
 
 | Comando | Qué hace |
 |---|---|
+| `make up` | Levanta todo desde cero: MLflow, entrenamiento, registro y despliegue en Kubernetes |
+| `make down` | Borra el despliegue y detiene el MLflow levantado por `make up` |
 | `make test` | Ejecuta todos los tests |
 | `make api` | Levanta la API localmente en `API_PORT` |
 | `make docker-build` | Construye la imagen `salary-api` |

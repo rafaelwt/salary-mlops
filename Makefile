@@ -5,7 +5,13 @@ export MLFLOW_TRACKING_URI ?= http://localhost:5000
 IMAGE ?= salary-api:0.2.0
 API_PORT ?= 8000
 
-.PHONY: install download-data prepare-data mlflow train register test api docker-build docker-run k8s-deploy k8s-demo drift-check drift-report
+.PHONY: up down install download-data prepare-data mlflow train register test api docker-build docker-run k8s-deploy k8s-demo drift-check drift-report
+
+up:
+	./scripts/up.sh
+
+down:
+	./scripts/down.sh
 
 install:
 	uv venv --python 3.12 .venv
