@@ -1,0 +1,8 @@
+{
+  "salary_threshold_usd": 67666.0,
+  "threshold_rule": "median annual salary of 2024 employed professional developers",
+  "reference_rows": 14190,
+  "reference_high_salary_rate": 0.4996,
+  "production_rows": 16359,
+  "production_high_salary_rate": 0.6035
+}
