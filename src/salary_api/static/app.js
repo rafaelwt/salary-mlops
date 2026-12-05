@@ -123,6 +123,7 @@ let lastHitPod = null;
 let selectedPodFilter = null;
 
 const byId = (id) => document.getElementById(id);
+const podsLabel = (count) => (count === 1 ? "1 pod" : `${count} pods`);
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function labelOf(feature, value) {
@@ -289,7 +290,7 @@ function renderTraffic() {
   const errorText = failedRequests === 1 ? "1 error" : `${failedRequests} errores`;
   byId("traffic-summary").textContent = total + failedRequests === 0
     ? "sin tráfico todavía"
-    : `${total} respuestas · ${errorText} · ${podTraffic.size} pods`;
+    : `${total} respuestas · ${errorText} · ${podsLabel(podTraffic.size)}`;
 
   const pods = byId("pods");
   if (podTraffic.size === 0) {
@@ -504,7 +505,7 @@ async function fireBurst() {
   const seconds = ((performance.now() - started) / 1000).toFixed(1);
   const ok = burstSize - failedRequests;
   status.textContent = failedRequests === 0
-    ? `✓ ${ok}/${burstSize} completadas en ${seconds} s (a ritmo de demo) · repartidas entre ${podTraffic.size} pods`
+    ? `✓ ${ok}/${burstSize} completadas en ${seconds} s (a ritmo de demo) · repartidas entre ${podsLabel(podTraffic.size)}`
     : `⚠ ${ok}/${burstSize} completadas, ${failedRequests} fallaron · ${seconds} s`;
   status.classList.add(failedRequests === 0 ? "done" : "error");
   setBurstProgress(burstSize, burstSize);
