@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: salary-api-config
+  namespace: salary
+data:
+  MLFLOW_TRACKING_URI: http://host.minikube.internal:5000
+  MODEL_NAME: salary-classifier
+  MODEL_ALIAS: champion
