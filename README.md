@@ -8,6 +8,7 @@ Clasificador que predice si un desarrollador gana **más que la mediana salarial
 | Fase 2 · Docker | ✅ | [`Dockerfile`](Dockerfile), [`src/salary_api/`](src/salary_api) |
 | Fase 3 · Kubernetes (3 réplicas, balanceo, autorreparación, escalado) | ✅ | [`k8s/`](k8s), [`docs/evidence/`](docs/evidence) |
 | Sección 6 · Data drift y concept drift | ✅ | [`src/salary_monitoring/`](src/salary_monitoring), [`docs/drift/`](docs/drift) |
+| Sección 7 · Web que consume la API en Kubernetes (extra) | ✅ | [`src/salary_api/static/`](src/salary_api/static), `http://$(minikube ip):30080/` |
 | Arquitectura y decisiones | ✅ | [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md) |
 
 **Modelo desplegado:** `models:/salary-classifier@champion` → **versión 2**, run `155599b02f1c4ebdae21c0e98f794718` (regresión logística L2, C=10, accuracy 0.8288, ROC-AUC 0.9088).
@@ -29,9 +30,10 @@ make test                    # 82 tests
 Despliegue y demostraciones:
 
 ```bash
-make docker-build            # imagen salary-api:0.1.0
+make docker-build            # imagen salary-api:0.2.0
 minikube start
 make k8s-deploy              # carga la imagen y aplica k8s/
+minikube service -n salary salary-api --url   # URL de la web (sección 7)
 make k8s-demo                # las 4 demostraciones → docs/evidence/k8s-demo.log
 make drift-check BATCH=same-origin   # VERDE, exit 0
 make drift-check BATCH=injected      # ROJO,  exit 1
@@ -47,7 +49,7 @@ make drift-report            # gráfica de concept drift + registro en MLflow
 | Ruta | Contenido |
 |---|---|
 | `src/salary_model/` | Preparación de datos, entrenamiento y registro en MLflow |
-| `src/salary_api/` | API FastAPI que carga el modelo **por alias** desde el registry |
+| `src/salary_api/` | API FastAPI que carga el modelo **por alias** desde el registry y sirve la web (`static/`) |
 | `src/salary_monitoring/` | Detección de data drift, simulación de concept drift y reportes |
 | `k8s/` | Namespace, ConfigMap, Deployment (3 réplicas) y Service NodePort |
 | `scripts/` | Descarga de datos, servidor MLflow y script de demostración de K8s |

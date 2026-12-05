@@ -22,7 +22,7 @@ spec:
     spec:
       containers:
         - name: salary-api
-          image: salary-api:0.1.0
+          image: salary-api:0.2.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

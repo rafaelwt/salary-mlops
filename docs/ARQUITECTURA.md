@@ -130,6 +130,19 @@ Mientras tanto, el equipo:
 3. Trata un data drift en ROJO como motivo de **investigación**, no de reentrenamiento automático (2025 lo demuestra).
 4. Reentrena cuando llega la encuesta anual, registra el modelo nuevo como `@challenger` y solo mueve `@champion` si lo supera.
 
+## Sección 7 · Web (puntos extra)
+
+La página la sirve **la misma API que corre en los pods** (`GET /` + `/static/`), así que cada clic pasa por el Service de Kubernetes: no existe un proceso local que la sirva.
+
+| Tema | Decisión | Por qué |
+|---|---|---|
+| Stack | HTML + CSS + JavaScript sin frameworks ni CDN | Cero dependencias nuevas; la imagen sigue siendo una sola |
+| Rutas | Solo relativas (`/api/model`, `/api/predict`) | Funciona igual por NodePort, Ingress o `minikube service` |
+| Paneles | Perfil · Predicción (pod que respondió) · Por qué (aporte por variable) · Clúster (50 peticiones repartidas) | Muestra trazabilidad del modelo y balanceo entre réplicas |
+| Balanceo visible | `/api/predict` responde con `Connection: close` | kube-proxy balancea **por conexión**: con keep-alive el navegador mandaría todo a 1-2 pods |
+| Accesibilidad | Texto ≥ 7:1 (AAA), bordes ≥ 3:1, ▲/▼ además del color, objetivos de 44 px, animaciones pausables y `prefers-reduced-motion` | WCAG 2.1 / 2.2 |
+| Seguridad | Los datos de la API se insertan con `textContent` | Sin inyección de HTML |
+
 ## Limitaciones conocidas
 
 | Limitación | Impacto | Mitigación posible |
