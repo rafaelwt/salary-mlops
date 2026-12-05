@@ -1,0 +1,12 @@
+.git
+.venv
+.atl
+.claude
+odd
+data
+mlflow-data
+mlruns
+tests
+**/__pycache__
+.pytest_cache
+*.md
