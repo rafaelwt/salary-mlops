@@ -1,0 +1,66 @@
+import pandas as pd
+import pytest
+
+from salary_model.data_preparation import SALARY_COLUMN, TARGET_COLUMN
+from salary_monitoring.concept_drift import detect_retraining_alarm, draw_batches
+from salary_monitoring.scenarios import apply_salary_inflation
+
+BASELINE_ACCURACY = 0.83
+
+
+@pytest.mark.parametrize(
+    ("accuracies", "expected_alarm_batch"),
+    [
+        ([0.83, 0.82, 0.84, 0.83], None),
+        ([0.83, 0.70, 0.83, 0.82], None),
+        ([0.83, 0.77, 0.76, 0.83, 0.75], None),
+        ([0.83, 0.77, 0.76, 0.75, 0.74], 3),
+        ([0.77, 0.83, 0.77, 0.76, 0.75], 4),
+    ],
+)
+def test_retraining_alarm_requires_sustained_drop(accuracies, expected_alarm_batch):
+    alarm_batch = detect_retraining_alarm(accuracies, BASELINE_ACCURACY, tolerance=0.05, patience=3)
+
+    assert alarm_batch == expected_alarm_batch
+
+
+def test_drop_exactly_at_tolerance_does_not_count_as_degraded():
+    accuracies = [0.78, 0.78, 0.78]
+
+    assert detect_retraining_alarm(accuracies, BASELINE_ACCURACY, tolerance=0.05, patience=3) is None
+
+
+def test_salary_inflation_changes_labels_but_not_features():
+    batch = pd.DataFrame(
+        {
+            "work_experience": [5.0, 10.0, 20.0],
+            SALARY_COLUMN: [60_000.0, 66_000.0, 90_000.0],
+            TARGET_COLUMN: [0, 0, 1],
+        }
+    )
+
+    inflated = apply_salary_inflation(batch, cumulative_growth=0.05, salary_threshold=67_666.0)
+
+    assert inflated["work_experience"].tolist() == batch["work_experience"].tolist()
+    assert inflated[TARGET_COLUMN].tolist() == [0, 1, 1]
+    assert batch[TARGET_COLUMN].tolist() == [0, 0, 1]
+
+
+def test_draw_batches_is_reproducible_and_sized():
+    population = pd.DataFrame({"value": range(100)})
+
+    first = draw_batches(population, batch_count=4, batch_size=30, seed=7)
+    second = draw_batches(population, batch_count=4, batch_size=30, seed=7)
+
+    assert [len(batch) for batch in first] == [30, 30, 30, 30]
+    assert all(left.equals(right) for left, right in zip(first, second))
+
+
+def test_inflation_starts_after_stable_batches_and_compounds():
+    from salary_monitoring.drift_report import INFLATION_PER_BATCH, STABLE_BATCHES, cumulative_inflation
+
+    stable_period = [cumulative_inflation(batch_index) for batch_index in range(STABLE_BATCHES)]
+
+    assert stable_period == [0.0] * STABLE_BATCHES
+    assert cumulative_inflation(STABLE_BATCHES) == pytest.approx(INFLATION_PER_BATCH)
+    assert cumulative_inflation(STABLE_BATCHES + 1) == pytest.approx((1 + INFLATION_PER_BATCH) ** 2 - 1)

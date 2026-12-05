@@ -1,0 +1,9 @@
+{
+  "data_drift": {
+    "same-origin": "GREEN",
+    "injected": "RED",
+    "production-2025": "RED"
+  },
+  "baseline_accuracy": 0.8288,
+  "retraining_alarm_batch": 11
+}
