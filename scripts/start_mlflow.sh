@@ -11,4 +11,4 @@ exec "$PROJECT_DIR/.venv/bin/mlflow" server \
   --backend-store-uri "sqlite:///$DATA_DIR/mlflow.db" \
   --artifacts-destination "$DATA_DIR/artifacts" \
   --serve-artifacts \
-  --allowed-hosts "localhost,localhost:*,127.0.0.1,127.0.0.1:*,host.minikube.internal,host.minikube.internal:*,192.168.*,10.*,172.*"
+  --allowed-hosts "localhost,localhost:*,127.0.0.1,127.0.0.1:*,host.minikube.internal,host.minikube.internal:*,host.docker.internal,host.docker.internal:*,192.168.*,10.*,172.*"
