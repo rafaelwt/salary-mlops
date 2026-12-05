@@ -54,6 +54,7 @@ flowchart LR
 
 | Tema | Decisión | Por qué |
 |---|---|---|
+| Versiones de la imagen | `salary-api:0.1.0` (fase 3: solo la API) · `salary-api:0.2.0` (API + interfaz web, sección 7) | Las capturas de Kubernetes se tomaron con `0.1.0`; el despliegue actual usa `0.2.0`. El modelo es el mismo en ambas porque se lee del registry |
 | Base | `python:3.12-slim` | Imagen oficial mínima; misma versión de Python que el entrenamiento |
 | Dependencias | `requirements-api.txt` con versiones fijas, incluida `mlflow-skinny==3.18.0` | El cliente de MLflow sin servidor ni UI: misma versión que entrenó, imagen más chica |
 | Modelo | **No se copia a la imagen**; se descarga del registry al arrancar | Cumple "consumir por referencia" y permite cambiar de versión sin reconstruir |
@@ -156,6 +157,7 @@ La página la sirve **la misma API que corre en los pods** (`GET /` + `/static/`
 | 5 · Kubernetes | Escalado a 5 y vuelta a 3 | [`k8s-4-escalado-5.png`](evidence/k8s-4-escalado-5.png) · [`k8s-4-escalado-3.png`](evidence/k8s-4-escalado-3.png) |
 | 5 · Kubernetes | Registro completo de las 4 demostraciones | [`k8s-demo.log`](evidence/k8s-demo.log) |
 | 6.1 · Data drift | Mismo origen → GREEN (exit 0) | [`drift-1-verde.png`](evidence/drift-1-verde.png) |
+| 6.1 · Data drift | Drift inyectado a propósito → RED (exit 1) | [`drift-3-rojo-injected.png`](evidence/drift-3-rojo-injected.png) |
 | 6.1 · Data drift | Encuesta 2025 → RED (exit 1) | [`drift-2-rojo-2025.png`](evidence/drift-2-rojo-2025.png) |
 | 6.2 · Concept drift | Accuracy por lote, umbral y alarma | [`concept_drift.png`](drift/concept_drift.png) |
 | 7 · Web | Predicción servida por un pod, con explicación por variable | [`web-1-prediccion.png`](evidence/web-1-prediccion.png) |
