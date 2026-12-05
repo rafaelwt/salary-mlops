@@ -1,12 +1,46 @@
 "use strict";
 
-const BURST_SIZE = 50;
+const DEFAULT_BURST_SIZE = 50;
 const BURST_CONCURRENCY = 5;
 const BAR_WIDTH = 20;
 const CONTRIBUTION_BAR_WIDTH = 20;
 const POD_BAR_WIDTH = 12;
-const LOG_LINES = 8;
 const DEMO_PACING_MS = 150;
+const THEME_STORAGE_KEY = "salary-mlops-theme";
+const ACCENT_STORAGE_KEY = "salary-mlops-accent";
+
+const PROFILE_PRESETS = {
+  junior: {
+    years_coding: 2,
+    work_experience: 1,
+    country: "India",
+    education: "bachelor",
+    remote_work: "in_person",
+    org_size: "under_20",
+    age: "18_24",
+    ai_usage: "uses_ai",
+  },
+  mid: {
+    years_coding: 10,
+    work_experience: 7,
+    country: "Germany",
+    education: "master",
+    remote_work: "hybrid",
+    org_size: "100_to_499",
+    age: "25_34",
+    ai_usage: "uses_ai",
+  },
+  senior_us: {
+    years_coding: 18,
+    work_experience: 15,
+    country: "United States of America",
+    education: "master",
+    remote_work: "remote",
+    org_size: "10000_or_more",
+    age: "35_44",
+    ai_usage: "does_not_use_ai",
+  },
+};
 
 const DEFAULT_PROFILE = {
   country: "Germany",
@@ -83,10 +117,13 @@ const OPTION_ORDER = {
 
 const usdFormatter = new Intl.NumberFormat("es", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const podTraffic = new Map();
+const requestHistory = [];
 let failedRequests = 0;
 let lastHitPod = null;
+let selectedPodFilter = null;
 
 const byId = (id) => document.getElementById(id);
+const podsLabel = (count) => (count === 1 ? "1 pod" : `${count} pods`);
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function labelOf(feature, value) {
@@ -153,7 +190,9 @@ function fillChoices(container, feature, options) {
 function renderModel(model) {
   byId("model-alias").textContent = `@${model.alias}`;
   byId("model-version").textContent = model.version;
-  byId("model-run").textContent = shortRunId(model.run_id);
+  const runNode = byId("model-run");
+  runNode.textContent = shortRunId(model.run_id);
+  byId("model-run-chip").title = `Run ID completo: ${model.run_id}`;
   byId("model-accuracy").textContent = Number(model.metrics?.accuracy ?? NaN).toFixed(3);
   byId("threshold").textContent = usdFormatter.format(model.salary_threshold_usd);
   byId("registry-uri").textContent = model.registry_uri;
@@ -251,7 +290,7 @@ function renderTraffic() {
   const errorText = failedRequests === 1 ? "1 error" : `${failedRequests} errores`;
   byId("traffic-summary").textContent = total + failedRequests === 0
     ? "sin tráfico todavía"
-    : `${total} respuestas · ${errorText} · ${podTraffic.size} pods`;
+    : `${total} respuestas · ${errorText} · ${podsLabel(podTraffic.size)}`;
 
   const pods = byId("pods");
   if (podTraffic.size === 0) {
@@ -277,8 +316,21 @@ function renderTraffic() {
       packet.style.setProperty("--speed", `${(1.2 + (1 - count / busiest) * 1.4).toFixed(2)}s`);
       wire.append(packet);
 
-      const card = document.createElement("div");
-      card.className = podName === lastHitPod ? "pod-card hit" : "pod-card";
+      const card = document.createElement("button");
+      card.type = "button";
+      const isSelected = selectedPodFilter === podName;
+      card.className = [
+        "pod-card",
+        podName === lastHitPod ? "hit" : "",
+        isSelected ? "selected" : "",
+      ].filter(Boolean).join(" ");
+      card.setAttribute("aria-pressed", String(isSelected));
+      card.title = isSelected ? "Clic para mostrar todos los pods" : `Clic para filtrar el registro por ${podName}`;
+      card.addEventListener("click", () => {
+        selectedPodFilter = selectedPodFilter === podName ? null : podName;
+        renderTraffic();
+        renderRequestLog();
+      });
       const name = document.createElement("span");
       name.className = "pod-name";
       name.title = podName;
@@ -294,10 +346,15 @@ function renderTraffic() {
       bar.className = "pod-bar";
       bar.setAttribute("aria-hidden", "true");
       bar.textContent = "█".repeat(Math.max(1, Math.round((count / busiest) * POD_BAR_WIDTH)));
+      const share = total > 0 ? Math.round((count / total) * 100) : 0;
       const countNode = document.createElement("span");
       countNode.className = "pod-count";
-      countNode.textContent = count;
-      countNode.setAttribute("aria-label", `${count} respuestas`);
+      countNode.append(`${count} `);
+      const shareNode = document.createElement("span");
+      shareNode.className = "pod-share";
+      shareNode.textContent = `(${share}%)`;
+      countNode.append(shareNode);
+      countNode.setAttribute("aria-label", `${count} respuestas, ${share} por ciento`);
       card.append(hexIcon(), name, bar, countNode);
 
       row.append(wire, card);
@@ -310,53 +367,120 @@ function podSuffix(podName) {
   return podName.slice(podName.lastIndexOf("-") + 1);
 }
 
-function logResponse(sequence, podName, statusText, elapsedMs, failed) {
-  const log = byId("request-log");
-  log.querySelector(".empty")?.remove();
+function buildLogLine(entry) {
   const line = document.createElement("li");
   const seq = document.createElement("span");
   seq.className = "seq";
-  seq.textContent = `#${String(sequence).padStart(2, "0")}`;
+  seq.textContent = `#${String(entry.sequence).padStart(2, "0")}`;
   const target = document.createElement("span");
   target.className = "target";
-  target.textContent = failed ? "→ sin respuesta" : `→ pod …${podSuffix(podName)}`;
-  target.title = podName ?? "";
+  target.textContent = entry.failed ? "→ sin respuesta" : `→ pod …${podSuffix(entry.podName)}`;
+  target.title = entry.podName ?? "";
   const code = document.createElement("span");
-  code.className = failed ? "code failed" : "code";
-  code.textContent = statusText;
+  code.className = entry.failed ? "code failed" : "code";
+  code.textContent = entry.statusText;
   const ms = document.createElement("span");
   ms.className = "ms";
-  ms.textContent = `${Math.round(elapsedMs)} ms`;
+  ms.textContent = `${Math.round(entry.elapsedMs)} ms`;
   line.append(seq, target, code, ms);
-  log.prepend(line);
-  while (log.children.length > LOG_LINES) log.lastElementChild.remove();
+  return line;
 }
 
-function setBurstProgress(done) {
-  byId("fire-label").textContent = done < BURST_SIZE ? `⟳ ENVIANDO ${done}/${BURST_SIZE}…` : "⟳ ENVIAR 50 PETICIONES";
-  byId("burst-progress").style.width = `${(done / BURST_SIZE) * 100}%`;
+function updateLogHeader(visibleCount) {
+  const title = byId("log-title");
+  const clearFilter = byId("clear-filter");
+  if (requestHistory.length === 0) {
+    title.textContent = "registro · todas las respuestas (la más nueva arriba · scroll)";
+    clearFilter.hidden = true;
+    return;
+  }
+  if (selectedPodFilter) {
+    title.textContent = `registro · ${visibleCount} de ${requestHistory.length} respuestas · filtro pod …${podSuffix(selectedPodFilter)}`;
+    clearFilter.hidden = false;
+  } else {
+    title.textContent = `registro · ${requestHistory.length} respuestas (la más nueva arriba · scroll para ver todas)`;
+    clearFilter.hidden = true;
+  }
+}
+
+function renderRequestLog() {
+  const log = byId("request-log");
+  const visible = selectedPodFilter
+    ? requestHistory.filter((entry) => entry.podName === selectedPodFilter)
+    : requestHistory;
+  updateLogHeader(visible.length);
+  if (visible.length === 0) {
+    const empty = document.createElement("li");
+    empty.className = "empty";
+    empty.textContent = selectedPodFilter ? "$ sin respuestas para ese pod." : "$ esperando peticiones…";
+    log.replaceChildren(empty);
+    return;
+  }
+  log.replaceChildren(...visible.map(buildLogLine));
+}
+
+function logResponse(sequence, podName, statusText, elapsedMs, failed) {
+  const entry = { sequence, podName, statusText, elapsedMs, failed };
+  requestHistory.unshift(entry);
+  if (selectedPodFilter && podName !== selectedPodFilter) {
+    updateLogHeader(requestHistory.filter((item) => item.podName === selectedPodFilter).length);
+    return;
+  }
+  const log = byId("request-log");
+  log.querySelector(".empty")?.remove();
+  log.prepend(buildLogLine(entry));
+  updateLogHeader(log.children.length);
+}
+
+function currentBurstSize() {
+  return Number(byId("burst-size")?.value) || DEFAULT_BURST_SIZE;
+}
+
+function setBurstProgress(done, total = currentBurstSize()) {
+  byId("fire-label").textContent = done < total ? `⟳ ENVIANDO ${done}/${total}…` : `⟳ ENVIAR ${total} PETICIONES`;
+  byId("burst-progress").style.width = `${(done / total) * 100}%`;
+}
+
+function clearTraffic() {
+  if (byId("fire-button").disabled) return;
+  podTraffic.clear();
+  requestHistory.length = 0;
+  failedRequests = 0;
+  lastHitPod = null;
+  selectedPodFilter = null;
+  const status = byId("burst-status");
+  status.classList.remove("done", "error");
+  status.textContent = "Envía peticiones al Service y cuenta qué pod respondió cada una.";
+  byId("burst-progress").style.width = "0";
+  renderTraffic();
+  renderRequestLog();
 }
 
 async function fireBurst() {
   const button = byId("fire-button");
   if (button.disabled) return;
+  const burstSize = currentBurstSize();
   button.disabled = true;
+  byId("burst-size").disabled = true;
+  byId("clear-traffic").disabled = true;
   podTraffic.clear();
+  requestHistory.length = 0;
   failedRequests = 0;
   lastHitPod = null;
+  selectedPodFilter = null;
   renderTraffic();
+  renderRequestLog();
   const status = byId("burst-status");
   status.classList.remove("done", "error");
-  status.textContent = `Enviando ${BURST_SIZE} peticiones…`;
-  byId("request-log").replaceChildren();
-  setBurstProgress(0);
+  status.textContent = `Enviando ${burstSize} peticiones…`;
+  setBurstProgress(0, burstSize);
 
   const profile = readProfile();
   const started = performance.now();
   let issued = 0;
   let completed = 0;
   const worker = async () => {
-    while (issued < BURST_SIZE) {
+    while (issued < burstSize) {
       issued += 1;
       const sequence = issued;
       const requestStarted = performance.now();
@@ -371,7 +495,7 @@ async function fireBurst() {
         logResponse(sequence, null, error.message.startsWith("HTTP") ? error.message.split(" ")[1] : "ERR", performance.now() - requestStarted, true);
       }
       completed += 1;
-      setBurstProgress(completed);
+      setBurstProgress(completed, burstSize);
       renderTraffic();
       await pause(DEMO_PACING_MS);
     }
@@ -379,13 +503,15 @@ async function fireBurst() {
   await Promise.all(Array.from({ length: BURST_CONCURRENCY }, worker));
 
   const seconds = ((performance.now() - started) / 1000).toFixed(1);
-  const ok = BURST_SIZE - failedRequests;
+  const ok = burstSize - failedRequests;
   status.textContent = failedRequests === 0
-    ? `✓ ${ok}/${BURST_SIZE} completadas en ${seconds} s (a ritmo de demo) · repartidas entre ${podTraffic.size} pods`
-    : `⚠ ${ok}/${BURST_SIZE} completadas, ${failedRequests} fallaron · ${seconds} s`;
+    ? `✓ ${ok}/${burstSize} completadas en ${seconds} s (a ritmo de demo) · repartidas entre ${podsLabel(podTraffic.size)}`
+    : `⚠ ${ok}/${burstSize} completadas, ${failedRequests} fallaron · ${seconds} s`;
   status.classList.add(failedRequests === 0 ? "done" : "error");
-  setBurstProgress(BURST_SIZE);
+  setBurstProgress(burstSize, burstSize);
   button.disabled = false;
+  byId("burst-size").disabled = false;
+  byId("clear-traffic").disabled = false;
 }
 
 async function submitPrediction(event) {
@@ -415,6 +541,78 @@ function bindRangeOutputs() {
   }
 }
 
+function applyTheme(theme) {
+  const resolved = theme === "light" ? "light" : "dark";
+  document.documentElement.dataset.theme = resolved;
+  const toggle = byId("theme-toggle");
+  const isLight = resolved === "light";
+  toggle.setAttribute("aria-pressed", String(isLight));
+  toggle.textContent = isLight ? "☾ oscuro" : "☀ claro";
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, resolved);
+  } catch {}
+}
+
+function applyAccent(accent) {
+  const allowed = ["phosphor", "amber", "cyan", "violet"];
+  const resolved = allowed.includes(accent) ? accent : "phosphor";
+  document.documentElement.dataset.accent = resolved;
+  for (const button of document.querySelectorAll(".swatch[data-accent]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.accent === resolved));
+  }
+  try {
+    localStorage.setItem(ACCENT_STORAGE_KEY, resolved);
+  } catch {}
+}
+
+function bindThemeControls() {
+  let savedTheme = "dark";
+  let savedAccent = "phosphor";
+  try {
+    savedTheme = localStorage.getItem(THEME_STORAGE_KEY) || "dark";
+    savedAccent = localStorage.getItem(ACCENT_STORAGE_KEY) || "phosphor";
+  } catch {}
+  applyTheme(savedTheme);
+  applyAccent(savedAccent);
+
+  byId("theme-toggle").addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    applyTheme(next);
+  });
+
+  for (const button of document.querySelectorAll(".swatch[data-accent]")) {
+    button.addEventListener("click", () => applyAccent(button.dataset.accent));
+  }
+}
+
+function applyPreset(presetName) {
+  const preset = PROFILE_PRESETS[presetName];
+  if (!preset) return;
+  const form = byId("profile-form");
+  for (const [key, value] of Object.entries(preset)) {
+    const field = form.elements[key];
+    if (!field) continue;
+    if (field instanceof RadioNodeList) {
+      field.value = String(value);
+    } else if (field.tagName === "SELECT") {
+      if ([...field.options].some((opt) => opt.value === String(value))) {
+        field.value = String(value);
+      }
+    } else {
+      field.value = String(value);
+      const output = byId(`${key}-value`);
+      if (output) output.textContent = String(value);
+    }
+  }
+  form.requestSubmit();
+}
+
+function bindPresets() {
+  for (const button of document.querySelectorAll("[data-preset]")) {
+    button.addEventListener("click", () => applyPreset(button.dataset.preset));
+  }
+}
+
 function bindMotionToggle() {
   const toggle = byId("motion-toggle");
   toggle.addEventListener("click", () => {
@@ -434,12 +632,24 @@ function bindShortcuts() {
 }
 
 async function start() {
+  bindThemeControls();
   bindRangeOutputs();
+  bindPresets();
   bindMotionToggle();
   bindShortcuts();
   byId("profile-form").addEventListener("submit", submitPrediction);
   byId("fire-button").addEventListener("click", fireBurst);
+  byId("clear-traffic").addEventListener("click", clearTraffic);
+  byId("clear-filter").addEventListener("click", () => {
+    selectedPodFilter = null;
+    renderTraffic();
+    renderRequestLog();
+  });
+  byId("burst-size").addEventListener("change", () => {
+    byId("fire-label").textContent = `⟳ ENVIAR ${currentBurstSize()} PETICIONES`;
+  });
   renderTraffic();
+  renderRequestLog();
 
   try {
     renderModel(await requestJson("/api/model"));
