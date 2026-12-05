@@ -1,10 +1,11 @@
 PYTHON := .venv/bin/python
 export PYTHONPATH := src
+export MLFLOW_DISABLE_AGENT_HINT := 1
 export MLFLOW_TRACKING_URI ?= http://localhost:5000
 IMAGE ?= salary-api:0.1.0
 API_PORT ?= 8000
 
-.PHONY: install download-data prepare-data mlflow train register test api docker-build docker-run k8s-deploy k8s-demo
+.PHONY: install download-data prepare-data mlflow train register test api docker-build docker-run k8s-deploy k8s-demo drift-check drift-report
 
 install:
 	uv venv --python 3.12 .venv
@@ -47,3 +48,9 @@ k8s-deploy:
 k8s-demo:
 	mkdir -p docs/evidence
 	./scripts/k8s_demo.sh | tee docs/evidence/k8s-demo.log
+
+drift-check:
+	$(PYTHON) -m salary_monitoring.check_data_drift $(or $(BATCH),production-2025)
+
+drift-report:
+	$(PYTHON) -m salary_monitoring.drift_report
