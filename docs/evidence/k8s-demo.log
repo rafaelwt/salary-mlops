@@ -1,0 +1,58 @@
+
+========== 1. Three replicas running at the same time ==========
+2026-12-05 14:43:17
+NAME         READY   UP-TO-DATE   AVAILABLE   AGE
+salary-api   3/3     3            3           2m27s
+NAME                          READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+salary-api-859d845f48-8wvsn   1/1     Running   0          80s     10.244.0.11   minikube   <none>           <none>
+salary-api-859d845f48-gd5zq   1/1     Running   0          2m2s    10.244.0.8    minikube   <none>           <none>
+salary-api-859d845f48-l46bp   1/1     Running   0          2m28s   10.244.0.6    minikube   <none>           <none>
+
+========== 2. Traffic distributed across replicas (50 requests to the Service) ==========
+2026-12-05 14:43:18
+Service: http://192.168.112.2:30080
+     22 salary-api-859d845f48-8wvsn
+     12 salary-api-859d845f48-gd5zq
+     16 salary-api-859d845f48-l46bp
+
+========== 3. Self-healing: delete a pod while traffic keeps flowing ==========
+2026-12-05 14:43:18
+Deleting pod: salary-api-859d845f48-8wvsn
+pod "salary-api-859d845f48-8wvsn" deleted from salary namespace
+Waiting for deployment "salary-api" rollout to finish: 2 of 3 updated replicas are available...
+Waiting for deployment "salary-api" rollout to finish: 2 of 3 updated replicas are available...
+deployment "salary-api" successfully rolled out
+Responses during deletion (HTTP code: count):
+     60 200
+NAME                          READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+salary-api-859d845f48-gd5zq   1/1     Running   0          2m18s   10.244.0.8    minikube   <none>           <none>
+salary-api-859d845f48-l46bp   1/1     Running   0          2m44s   10.244.0.6    minikube   <none>           <none>
+salary-api-859d845f48-n2hb8   1/1     Running   0          15s     10.244.0.16   minikube   <none>           <none>
+
+========== 4. Scaling: 3 -> 5 replicas ==========
+2026-12-05 14:43:34
+deployment.apps/salary-api scaled
+Waiting for deployment "salary-api" rollout to finish: 3 of 5 updated replicas are available...
+Waiting for deployment "salary-api" rollout to finish: 4 of 5 updated replicas are available...
+deployment "salary-api" successfully rolled out
+NAME                          READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+salary-api-859d845f48-gd5zq   1/1     Running   0          2m24s   10.244.0.8    minikube   <none>           <none>
+salary-api-859d845f48-jq4d7   1/1     Running   0          6s      10.244.0.17   minikube   <none>           <none>
+salary-api-859d845f48-kbqx4   1/1     Running   0          6s      10.244.0.18   minikube   <none>           <none>
+salary-api-859d845f48-l46bp   1/1     Running   0          2m50s   10.244.0.6    minikube   <none>           <none>
+salary-api-859d845f48-n2hb8   1/1     Running   0          21s     10.244.0.16   minikube   <none>           <none>
+Waiting 10s for kube-proxy to route to the new endpoints...
+Traffic with 5 replicas:
+     13 salary-api-859d845f48-gd5zq
+      9 salary-api-859d845f48-jq4d7
+      9 salary-api-859d845f48-kbqx4
+     13 salary-api-859d845f48-l46bp
+      6 salary-api-859d845f48-n2hb8
+
+========== 4b. Scaling back: 5 -> 3 replicas ==========
+2026-12-05 14:43:50
+deployment.apps/salary-api scaled
+NAME                          READY   STATUS    RESTARTS   AGE     IP            NODE       NOMINATED NODE   READINESS GATES
+salary-api-859d845f48-gd5zq   1/1     Running   0          2m45s   10.244.0.8    minikube   <none>           <none>
+salary-api-859d845f48-l46bp   1/1     Running   0          3m11s   10.244.0.6    minikube   <none>           <none>
+salary-api-859d845f48-n2hb8   1/1     Running   0          42s     10.244.0.16   minikube   <none>           <none>
