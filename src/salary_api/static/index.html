@@ -17,10 +17,19 @@
   </h1>
   <div class="chips">
     <span class="chip"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg><strong id="model-alias">@…</strong> v<strong id="model-version">…</strong></span>
-    <span class="chip">run <strong id="model-run">…</strong></span>
+    <span class="chip" id="model-run-chip">run <strong id="model-run">…</strong></span>
     <span class="chip">accuracy <strong id="model-accuracy">…</strong></span>
     <span class="status" id="api-status" role="status"><span class="dot" aria-hidden="true"></span><span id="api-status-text">conectando…</span></span>
-    <button type="button" class="ghost small" id="motion-toggle" aria-pressed="false">❚❚ animación</button>
+    <div class="theme-controls">
+      <div class="swatches" role="group" aria-label="Color de acento">
+        <button type="button" class="swatch" data-accent="phosphor" aria-label="Acento fósforo verde" aria-pressed="true" title="Fósforo (verde)"></button>
+        <button type="button" class="swatch" data-accent="amber" aria-label="Acento ámbar" aria-pressed="false" title="Ámbar"></button>
+        <button type="button" class="swatch" data-accent="cyan" aria-label="Acento cian" aria-pressed="false" title="Cian"></button>
+        <button type="button" class="swatch" data-accent="violet" aria-label="Acento violeta" aria-pressed="false" title="Violeta"></button>
+      </div>
+      <button type="button" class="ghost small" id="theme-toggle" aria-pressed="false" title="Cambiar entre tema oscuro y claro">☀ claro</button>
+      <button type="button" class="ghost small" id="motion-toggle" aria-pressed="false">❚❚ animación</button>
+    </div>
   </div>
 </header>
 
@@ -28,6 +37,12 @@
   <form class="panel" id="profile-form">
     <fieldset>
       <legend>[1] PERFIL</legend>
+      <div class="presets" role="group" aria-label="Perfiles rápidos">
+        <span class="presets-label">ejemplos:</span>
+        <button type="button" class="ghost small" data-preset="junior">Junior</button>
+        <button type="button" class="ghost small" data-preset="mid">Mid</button>
+        <button type="button" class="ghost small" data-preset="senior_us">Senior US</button>
+      </div>
       <label class="range">
         <span>años programando <output id="years_coding-value">20</output></span>
         <input type="range" id="years_coding" name="years_coding" min="0" max="60" value="20">
@@ -84,13 +99,25 @@
     <ul class="pods" id="pods" aria-live="polite"></ul>
   </div>
   <div class="actions">
+    <label class="burst-size-label">
+      <span class="sr-only">Cantidad de peticiones</span>
+      <select id="burst-size" class="burst-size" aria-label="Cantidad de peticiones">
+        <option value="20">20 req</option>
+        <option value="50" selected>50 req</option>
+        <option value="100">100 req</option>
+      </select>
+    </label>
     <button type="button" class="ghost" id="fire-button"><span id="fire-label">⟳ ENVIAR 50 PETICIONES</span> <span class="key">[F9]</span></button>
-    <span class="hint" id="burst-status" role="status">Envía 50 predicciones al Service y cuenta qué pod respondió cada una.</span>
+    <button type="button" class="ghost small" id="clear-traffic" title="Reiniciar contadores y registro">✕ limpiar</button>
+    <span class="hint" id="burst-status" role="status">Envía peticiones al Service y cuenta qué pod respondió cada una.</span>
   </div>
   <div class="progress" aria-hidden="true"><span id="burst-progress"></span></div>
   <div class="log-panel">
-    <p class="log-title">registro · últimas respuestas (la más nueva arriba)</p>
-    <ol class="request-log" id="request-log"><li class="empty">$ esperando peticiones…</li></ol>
+    <div class="log-header">
+      <p class="log-title" id="log-title">registro · todas las respuestas (la más nueva arriba · scroll)</p>
+      <button type="button" class="ghost small" id="clear-filter" hidden>mostrar todos</button>
+    </div>
+    <ol class="request-log" id="request-log" tabindex="0" aria-label="Registro de peticiones al clúster"><li class="empty">$ esperando peticiones…</li></ol>
   </div>
 </section>
 
