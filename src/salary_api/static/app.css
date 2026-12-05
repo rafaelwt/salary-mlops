@@ -292,6 +292,65 @@ select {
   border-radius: 6px;
 }
 
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    align-items: center;
+    cursor: pointer;
+  }
+
+  select::picker-icon {
+    color: var(--muted);
+    transition: transform 0.15s ease;
+  }
+
+  select:open::picker-icon {
+    transform: rotate(180deg);
+    color: var(--accent);
+  }
+
+  ::picker(select) {
+    background: var(--panel);
+    color: var(--bright);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px;
+    margin-top: 4px;
+    max-height: 260px;
+    overflow-y: auto;
+    scrollbar-color: var(--border) var(--panel);
+  }
+
+  select option {
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--bright);
+    cursor: pointer;
+  }
+
+  select option:checked {
+    background: var(--hit-bg);
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  select option:hover,
+  select option:focus-visible {
+    background: var(--accent);
+    color: var(--on-accent);
+    outline: none;
+  }
+
+  select option::checkmark {
+    color: currentColor;
+  }
+}
+
 .choices { border: 0; margin: 0; padding: 0; min-width: 0; }
 .choices legend { color: var(--muted); font-weight: 400; margin-bottom: 6px; }
 .choice-row { display: flex; flex-wrap: wrap; gap: 8px; }
