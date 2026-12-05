@@ -337,12 +337,15 @@ select {
   }
 
   select option:checked {
-    background: var(--hit-bg);
     color: var(--accent);
     font-weight: 700;
   }
 
-  select option:hover,
+  select option:hover {
+    background: var(--hit-bg);
+    color: var(--bright);
+  }
+
   select option:focus-visible {
     background: var(--accent);
     color: var(--on-accent);
