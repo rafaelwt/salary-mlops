@@ -294,9 +294,6 @@ function createPodRow(podName) {
   const wire = document.createElement("div");
   wire.className = "wire";
   wire.setAttribute("aria-hidden", "true");
-  const packet = document.createElement("span");
-  packet.className = "packet";
-  wire.append(packet);
 
   const card = document.createElement("button");
   card.type = "button";
@@ -332,7 +329,22 @@ function createPodRow(podName) {
 
   card.append(hexIcon(), name, bar, countNode);
   row.append(wire, card);
-  return { row, packet, card, bar, countNode, countText, shareNode };
+  return { row, wire, card, bar, countNode, countText, shareNode };
+}
+
+function spawnPacket(wire) {
+  if (
+    document.body.classList.contains("paused") ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    return;
+  }
+  const packet = document.createElement("span");
+  packet.className = "packet";
+  const remove = () => packet.remove();
+  packet.addEventListener("animationend", remove, { once: true });
+  setTimeout(remove, 800);
+  wire.append(packet);
 }
 
 function insertPodRowSorted(pods, podName, row) {
@@ -370,14 +382,13 @@ function renderTraffic() {
       insertPodRowSorted(pods, podName, entry.row);
     }
 
-    entry.packet.style.setProperty("--speed", `${(1.2 + (1 - count / busiest) * 1.4).toFixed(2)}s`);
-
     const isSelected = selectedPodFilter === podName;
     entry.card.classList.toggle("selected", isSelected);
     entry.card.setAttribute("aria-pressed", String(isSelected));
     entry.card.title = isSelected ? "Clic para mostrar todos los pods" : `Clic para filtrar el registro por ${podName}`;
 
     if (podName === lastHitPod) {
+      spawnPacket(entry.wire);
       entry.card.classList.remove("hit");
       void entry.card.offsetWidth;
       entry.card.classList.add("hit");
