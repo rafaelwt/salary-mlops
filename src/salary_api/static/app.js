@@ -117,6 +117,7 @@ const OPTION_ORDER = {
 
 const usdFormatter = new Intl.NumberFormat("es", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const podTraffic = new Map();
+const podRows = new Map();
 const requestHistory = [];
 let failedRequests = 0;
 let lastHitPod = null;
@@ -285,6 +286,62 @@ function hexIcon() {
   return svg;
 }
 
+function createPodRow(podName) {
+  const row = document.createElement("li");
+  row.className = "pod";
+  row.dataset.pod = podName;
+
+  const wire = document.createElement("div");
+  wire.className = "wire";
+  wire.setAttribute("aria-hidden", "true");
+  const packet = document.createElement("span");
+  packet.className = "packet";
+  wire.append(packet);
+
+  const card = document.createElement("button");
+  card.type = "button";
+  card.className = "pod-card";
+  card.addEventListener("click", () => {
+    selectedPodFilter = selectedPodFilter === podName ? null : podName;
+    renderTraffic();
+    renderRequestLog();
+  });
+
+  const name = document.createElement("span");
+  name.className = "pod-name";
+  name.title = podName;
+  const splitAt = podName.lastIndexOf("-") + 1;
+  const prefix = document.createElement("span");
+  prefix.className = "pod-prefix";
+  prefix.textContent = podName.slice(0, splitAt);
+  const suffix = document.createElement("span");
+  suffix.className = "pod-suffix";
+  suffix.textContent = podName.slice(splitAt);
+  name.append(prefix, suffix);
+
+  const bar = document.createElement("span");
+  bar.className = "pod-bar";
+  bar.setAttribute("aria-hidden", "true");
+
+  const countNode = document.createElement("span");
+  countNode.className = "pod-count";
+  const countText = document.createTextNode("");
+  const shareNode = document.createElement("span");
+  shareNode.className = "pod-share";
+  countNode.append(countText, shareNode);
+
+  card.append(hexIcon(), name, bar, countNode);
+  row.append(wire, card);
+  return { row, packet, card, bar, countNode, countText, shareNode };
+}
+
+function insertPodRowSorted(pods, podName, row) {
+  const nextSibling = [...pods.children].find(
+    (child) => child.dataset?.pod && child.dataset.pod.localeCompare(podName) > 0,
+  );
+  pods.insertBefore(row, nextSibling ?? null);
+}
+
 function renderTraffic() {
   const total = [...podTraffic.values()].reduce((sum, count) => sum + count, 0);
   const errorText = failedRequests === 1 ? "1 error" : `${failedRequests} errores`;
@@ -294,6 +351,7 @@ function renderTraffic() {
 
   const pods = byId("pods");
   if (podTraffic.size === 0) {
+    podRows.clear();
     const empty = document.createElement("li");
     empty.className = "empty";
     empty.textContent = "Presiona ENVIAR para ver cómo el Service reparte las peticiones.";
@@ -301,66 +359,37 @@ function renderTraffic() {
     return;
   }
 
+  pods.querySelector(".empty")?.remove();
   const busiest = Math.max(...podTraffic.values());
-  const rows = [...podTraffic.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([podName, count]) => {
-      const row = document.createElement("li");
-      row.className = "pod";
 
-      const wire = document.createElement("div");
-      wire.className = "wire";
-      wire.setAttribute("aria-hidden", "true");
-      const packet = document.createElement("span");
-      packet.className = "packet";
-      packet.style.setProperty("--speed", `${(1.2 + (1 - count / busiest) * 1.4).toFixed(2)}s`);
-      wire.append(packet);
+  for (const [podName, count] of podTraffic.entries()) {
+    let entry = podRows.get(podName);
+    if (!entry) {
+      entry = createPodRow(podName);
+      podRows.set(podName, entry);
+      insertPodRowSorted(pods, podName, entry.row);
+    }
 
-      const card = document.createElement("button");
-      card.type = "button";
-      const isSelected = selectedPodFilter === podName;
-      card.className = [
-        "pod-card",
-        podName === lastHitPod ? "hit" : "",
-        isSelected ? "selected" : "",
-      ].filter(Boolean).join(" ");
-      card.setAttribute("aria-pressed", String(isSelected));
-      card.title = isSelected ? "Clic para mostrar todos los pods" : `Clic para filtrar el registro por ${podName}`;
-      card.addEventListener("click", () => {
-        selectedPodFilter = selectedPodFilter === podName ? null : podName;
-        renderTraffic();
-        renderRequestLog();
-      });
-      const name = document.createElement("span");
-      name.className = "pod-name";
-      name.title = podName;
-      const splitAt = podName.lastIndexOf("-") + 1;
-      const prefix = document.createElement("span");
-      prefix.className = "pod-prefix";
-      prefix.textContent = podName.slice(0, splitAt);
-      const suffix = document.createElement("span");
-      suffix.className = "pod-suffix";
-      suffix.textContent = podName.slice(splitAt);
-      name.append(prefix, suffix);
-      const bar = document.createElement("span");
-      bar.className = "pod-bar";
-      bar.setAttribute("aria-hidden", "true");
-      bar.textContent = "█".repeat(Math.max(1, Math.round((count / busiest) * POD_BAR_WIDTH)));
-      const share = total > 0 ? Math.round((count / total) * 100) : 0;
-      const countNode = document.createElement("span");
-      countNode.className = "pod-count";
-      countNode.append(`${count} `);
-      const shareNode = document.createElement("span");
-      shareNode.className = "pod-share";
-      shareNode.textContent = `(${share}%)`;
-      countNode.append(shareNode);
-      countNode.setAttribute("aria-label", `${count} respuestas, ${share} por ciento`);
-      card.append(hexIcon(), name, bar, countNode);
+    entry.packet.style.setProperty("--speed", `${(1.2 + (1 - count / busiest) * 1.4).toFixed(2)}s`);
 
-      row.append(wire, card);
-      return row;
-    });
-  pods.replaceChildren(...rows);
+    const isSelected = selectedPodFilter === podName;
+    entry.card.classList.toggle("selected", isSelected);
+    entry.card.setAttribute("aria-pressed", String(isSelected));
+    entry.card.title = isSelected ? "Clic para mostrar todos los pods" : `Clic para filtrar el registro por ${podName}`;
+
+    if (podName === lastHitPod) {
+      entry.card.classList.remove("hit");
+      void entry.card.offsetWidth;
+      entry.card.classList.add("hit");
+    }
+
+    entry.bar.textContent = "█".repeat(Math.max(1, Math.round((count / busiest) * POD_BAR_WIDTH)));
+    const share = total > 0 ? Math.round((count / total) * 100) : 0;
+    entry.countText.nodeValue = `${count} `;
+    entry.shareNode.textContent = `(${share}%)`;
+    entry.countNode.setAttribute("aria-label", `${count} respuestas, ${share} por ciento`);
+  }
+  lastHitPod = null;
 }
 
 function podSuffix(podName) {
