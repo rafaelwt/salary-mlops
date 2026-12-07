@@ -9,7 +9,7 @@ MLFLOW_URL="http://localhost:$MLFLOW_PORT"
 MLFLOW_PID_FILE="mlflow-data/mlflow.pid"
 MLFLOW_LOG_FILE="mlflow-data/mlflow.log"
 PYTHON=".venv/bin/python"
-IMAGE="${IMAGE:-salary-api:0.2.0}"
+IMAGE="${IMAGE:-salary-api:0.3.0}"
 
 step() {
   printf '\n\033[1;32m==> %s\033[0m\n' "$1"

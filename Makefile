@@ -2,7 +2,7 @@ PYTHON := .venv/bin/python
 export PYTHONPATH := src
 export MLFLOW_DISABLE_AGENT_HINT := 1
 export MLFLOW_TRACKING_URI ?= http://localhost:5000
-IMAGE ?= salary-api:0.2.0
+IMAGE ?= salary-api:0.3.0
 API_PORT ?= 8000
 
 .PHONY: up down install download-data prepare-data mlflow train register test api docker-build docker-run k8s-deploy k8s-demo drift-check drift-report
