@@ -92,56 +92,56 @@ def plot_concept_drift(simulated: pd.DataFrame, real: pd.DataFrame, baseline: fl
     alarm_floor = baseline - ACCURACY_TOLERANCE
 
     accuracy_axis.plot(simulated["batch"], simulated["accuracy"], color=SIMULATED_COLOR, linewidth=2,
-                       label="Simulated salary inflation (+8%/batch after batch 5)")
+                       label="Inflación salarial simulada (+8% por lote desde el lote 6)")
     accuracy_axis.plot(real["batch"], real["accuracy"], color=REAL_COLOR, linewidth=2,
-                       label="Real 2025 survey batches")
+                       label="Lotes reales de la encuesta 2025")
     accuracy_axis.axhline(baseline, color=TEXT_SECONDARY, linewidth=1, linestyle="--",
-                          label=f"Baseline accuracy {baseline:.3f}")
+                          label=f"Accuracy de referencia {baseline:.3f}")
     accuracy_axis.axhline(alarm_floor, color=CRITICAL_COLOR, linewidth=1, linestyle=":",
-                          label=f"Alarm floor {alarm_floor:.3f} (baseline - {ACCURACY_TOLERANCE:.2f})")
+                          label=f"Piso de alarma {alarm_floor:.3f} (referencia - {ACCURACY_TOLERANCE:.2f})")
     if alarm_batch is not None:
         alarm_batch_number = simulated["batch"].iloc[alarm_batch]
         accuracy_axis.axvline(alarm_batch_number, color=CRITICAL_COLOR, linewidth=1)
-        accuracy_axis.annotate(f"⚠ Retraining alarm: batch {alarm_batch_number}\n"
-                               f"{DEGRADED_BATCHES_BEFORE_ALARM} consecutive batches below floor",
+        accuracy_axis.annotate(f"⚠ Alarma de reentrenamiento: lote {alarm_batch_number}\n"
+                               f"{DEGRADED_BATCHES_BEFORE_ALARM} lotes seguidos bajo el piso",
                                (alarm_batch_number, alarm_floor - 0.07), xytext=(-8, 0), textcoords="offset points",
                                ha="right", fontsize=8, color=TEXT_PRIMARY)
-    label_line_end(accuracy_axis, simulated, "accuracy", "Simulated", SIMULATED_COLOR)
+    label_line_end(accuracy_axis, simulated, "accuracy", "Simulado", SIMULATED_COLOR)
     label_line_end(accuracy_axis, real, "accuracy", "Real 2025", REAL_COLOR)
-    accuracy_axis.set_ylabel("Accuracy", color=TEXT_SECONDARY, fontsize=9)
-    accuracy_axis.set_title("Model accuracy per production batch", loc="left", fontsize=12, color=TEXT_PRIMARY)
+    accuracy_axis.set_ylabel("Accuracy (aciertos)", color=TEXT_SECONDARY, fontsize=9)
+    accuracy_axis.set_title("Accuracy del modelo por lote de producción", loc="left", fontsize=12, color=TEXT_PRIMARY)
     accuracy_axis.legend(loc="lower left", fontsize=8, frameon=False, labelcolor=TEXT_PRIMARY)
     style_axis(accuracy_axis)
 
     rate_axis.plot(simulated["batch"], simulated["actual_high_salary_rate"], color=SIMULATED_COLOR, linewidth=2,
-                   label="Actual high-salary rate (needs labels, arrives late)")
+                   label="Tasa real de salario alto (necesita etiquetas, llega tarde)")
     rate_axis.plot(simulated["batch"], simulated["predicted_high_salary_rate"], color=TEXT_SECONDARY, linewidth=2,
-                   linestyle="--", label="Predicted high-salary rate (available immediately)")
-    label_line_end(rate_axis, simulated, "actual_high_salary_rate", "Actual", SIMULATED_COLOR)
-    label_line_end(rate_axis, simulated, "predicted_high_salary_rate", "Predicted", TEXT_SECONDARY)
-    rate_axis.set_ylabel("Share of developers", color=TEXT_SECONDARY, fontsize=9)
-    rate_axis.set_xlabel("Production batch (500 developers each)", color=TEXT_SECONDARY, fontsize=9)
-    rate_axis.set_title("Simulated scenario: what the label-free signal sees", loc="left", fontsize=12,
+                   linestyle="--", label="Tasa predicha de salario alto (disponible al instante)")
+    label_line_end(rate_axis, simulated, "actual_high_salary_rate", "Real", SIMULATED_COLOR)
+    label_line_end(rate_axis, simulated, "predicted_high_salary_rate", "Predicha", TEXT_SECONDARY)
+    rate_axis.set_ylabel("Proporción de desarrolladores", color=TEXT_SECONDARY, fontsize=9)
+    rate_axis.set_xlabel("Lote de producción (500 desarrolladores cada uno)", color=TEXT_SECONDARY, fontsize=9)
+    rate_axis.set_title("Escenario simulado: lo que se ve sin etiquetas", loc="left", fontsize=12,
                         color=TEXT_PRIMARY)
     rate_axis.legend(loc="upper left", fontsize=8, frameon=False, labelcolor=TEXT_PRIMARY)
     rate_axis.set_xticks(range(1, BATCH_COUNT + 1))
     style_axis(rate_axis)
 
-    figure.text(0.01, 0.005, "Blue series are SIMULATED (salary inflation applied to the 2024 holdout); "
-                "orange is real 2025 survey data.", fontsize=8, color=TEXT_SECONDARY)
+    figure.text(0.01, 0.005, "Las series azules son SIMULADAS (inflación salarial aplicada al conjunto de prueba de 2024); "
+                "la naranja son datos reales de la encuesta 2025.", fontsize=8, color=TEXT_SECONDARY)
     figure.savefig(output_path, dpi=150, bbox_inches="tight", facecolor="white")
     plt.close(figure)
 
 
 def format_timeline_table(simulated: pd.DataFrame, real: pd.DataFrame, alarm_floor: float) -> str:
     rows = [
-        "| Batch | Inflation | Simulated accuracy | Below floor | Real 2025 accuracy |",
+        "| Lote | Inflación | Accuracy simulada | Bajo el piso | Accuracy real 2025 |",
         "|---|---|---|---|---|",
     ]
     for batch, inflation, accuracy, real_accuracy in zip(
         simulated["batch"], simulated["inflation"], simulated["accuracy"], real["accuracy"]
     ):
-        below = "yes" if accuracy < alarm_floor else ""
+        below = "sí" if accuracy < alarm_floor else ""
         rows.append(f"| {batch} | {inflation:.1%} | {accuracy:.3f} | {below} | {real_accuracy:.3f} |")
     return "\n".join(rows)
 
@@ -149,21 +149,21 @@ def format_timeline_table(simulated: pd.DataFrame, real: pd.DataFrame, alarm_flo
 def write_markdown_report(data_drift_tables: dict[str, str], simulated: pd.DataFrame, real: pd.DataFrame,
                           serving_model: ServingModel, baseline: float, alarm_batch: int | None) -> Path:
     alarm_floor = baseline - ACCURACY_TOLERANCE
-    alarm_text = (f"batch {simulated['batch'].iloc[alarm_batch]}" if alarm_batch is not None else "not triggered")
+    alarm_text = (f"lote {simulated['batch'].iloc[alarm_batch]}" if alarm_batch is not None else "no se disparó")
     sections = [
-        "# Drift monitoring report",
+        "# Informe de monitoreo de drift",
         "",
-        f"Model: `{serving_model.registry_uri}` (version {serving_model.version}, run `{serving_model.run_id}`)",
+        f"Modelo: `{serving_model.registry_uri}` (versión {serving_model.version}, run `{serving_model.run_id}`)",
         "",
         "## Data drift",
         "",
         (
-            f"- Numeric features: Kolmogorov-Smirnov. RED when p < {PER_FEATURE_SIGNIFICANCE:.5f} "
-            f"(0.05 / 8 features, Bonferroni) **and** D >= {KS_ALERT_DISTANCE}."
+            f"- Variables numéricas: Kolmogorov-Smirnov. RED cuando p < {PER_FEATURE_SIGNIFICANCE:.5f} "
+            f"(0.05 / 8 variables, Bonferroni) **y** D >= {KS_ALERT_DISTANCE}."
         ),
         (
-            f"- Categorical features: PSI (categories under 1% in reference grouped). "
-            f"YELLOW >= {PSI_WARNING}, RED >= {PSI_ALERT}. Chi-square p-value shown for information only."
+            f"- Variables categóricas: PSI (las categorías con menos del 1% en la referencia se agrupan). "
+            f"YELLOW >= {PSI_WARNING}, RED >= {PSI_ALERT}. El p-value de chi-cuadrado se muestra solo como información."
         ),
         "",
     ]
@@ -172,15 +172,15 @@ def write_markdown_report(data_drift_tables: dict[str, str], simulated: pd.DataF
     sections += [
         "## Concept drift",
         "",
-        f"- Baseline accuracy (champion test set): {baseline:.4f}",
+        f"- Accuracy de referencia (conjunto de prueba del champion): {baseline:.4f}",
         (
-            f"- Alarm rule: accuracy below {alarm_floor:.4f} (baseline - {ACCURACY_TOLERANCE}) for "
-            f"{DEGRADED_BATCHES_BEFORE_ALARM} consecutive batches of {BATCH_SIZE}."
+            f"- Regla de alarma: accuracy menor a {alarm_floor:.4f} (referencia - {ACCURACY_TOLERANCE}) durante "
+            f"{DEGRADED_BATCHES_BEFORE_ALARM} lotes seguidos de {BATCH_SIZE}."
         ),
-        f"- Retraining alarm (simulated inflation): **{alarm_text}**",
+        f"- Alarma de reentrenamiento (inflación simulada): **{alarm_text}**",
         (
-            f"- Real 2025 batches: alarm "
-            f"**{'not triggered' if detect_retraining_alarm(real['accuracy'].tolist(), baseline) is None else 'triggered'}**"
+            f"- Lotes reales de 2025: alarma "
+            f"**{'no se disparó' if detect_retraining_alarm(real['accuracy'].tolist(), baseline) is None else 'se disparó'}**"
         ),
         "",
         "![Concept drift](concept_drift.png)",
