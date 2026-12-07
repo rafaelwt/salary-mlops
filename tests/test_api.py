@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -35,7 +37,7 @@ def serving_model() -> ServingModel:
 
 
 @pytest.fixture
-def client(serving_model, monkeypatch) -> TestClient:
+def client(serving_model, monkeypatch) -> Iterator[TestClient]:
     monkeypatch.setenv("POD_NAME", "salary-api-7d9f-x2k4p")
     with TestClient(create_app(lambda: serving_model)) as test_client:
         yield test_client

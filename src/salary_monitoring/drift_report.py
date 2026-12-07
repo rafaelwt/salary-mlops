@@ -138,10 +138,11 @@ def format_timeline_table(simulated: pd.DataFrame, real: pd.DataFrame, alarm_flo
         "| Batch | Inflation | Simulated accuracy | Below floor | Real 2025 accuracy |",
         "|---|---|---|---|---|",
     ]
-    for simulated_row, real_row in zip(simulated.itertuples(), real.itertuples()):
-        below = "yes" if simulated_row.accuracy < alarm_floor else ""
-        rows.append(f"| {simulated_row.batch} | {simulated_row.inflation:.1%} | {simulated_row.accuracy:.3f} | "
-                    f"{below} | {real_row.accuracy:.3f} |")
+    for batch, inflation, accuracy, real_accuracy in zip(
+        simulated["batch"], simulated["inflation"], simulated["accuracy"], real["accuracy"]
+    ):
+        below = "yes" if accuracy < alarm_floor else ""
+        rows.append(f"| {batch} | {inflation:.1%} | {accuracy:.3f} | {below} | {real_accuracy:.3f} |")
     return "\n".join(rows)
 
 
@@ -156,10 +157,14 @@ def write_markdown_report(data_drift_tables: dict[str, str], simulated: pd.DataF
         "",
         "## Data drift",
         "",
-        f"- Numeric features: Kolmogorov-Smirnov. RED when p < {PER_FEATURE_SIGNIFICANCE:.5f} "
-        f"(0.05 / 8 features, Bonferroni) **and** D >= {KS_ALERT_DISTANCE}.",
-        f"- Categorical features: PSI (categories under 1% in reference grouped). "
-        f"YELLOW >= {PSI_WARNING}, RED >= {PSI_ALERT}. Chi-square p-value shown for information only.",
+        (
+            f"- Numeric features: Kolmogorov-Smirnov. RED when p < {PER_FEATURE_SIGNIFICANCE:.5f} "
+            f"(0.05 / 8 features, Bonferroni) **and** D >= {KS_ALERT_DISTANCE}."
+        ),
+        (
+            f"- Categorical features: PSI (categories under 1% in reference grouped). "
+            f"YELLOW >= {PSI_WARNING}, RED >= {PSI_ALERT}. Chi-square p-value shown for information only."
+        ),
         "",
     ]
     for batch_name, table in data_drift_tables.items():
@@ -168,11 +173,15 @@ def write_markdown_report(data_drift_tables: dict[str, str], simulated: pd.DataF
         "## Concept drift",
         "",
         f"- Baseline accuracy (champion test set): {baseline:.4f}",
-        f"- Alarm rule: accuracy below {alarm_floor:.4f} (baseline - {ACCURACY_TOLERANCE}) for "
-        f"{DEGRADED_BATCHES_BEFORE_ALARM} consecutive batches of {BATCH_SIZE}.",
+        (
+            f"- Alarm rule: accuracy below {alarm_floor:.4f} (baseline - {ACCURACY_TOLERANCE}) for "
+            f"{DEGRADED_BATCHES_BEFORE_ALARM} consecutive batches of {BATCH_SIZE}."
+        ),
         f"- Retraining alarm (simulated inflation): **{alarm_text}**",
-        f"- Real 2025 batches: alarm "
-        f"**{'not triggered' if detect_retraining_alarm(real['accuracy'].tolist(), baseline) is None else 'triggered'}**",
+        (
+            f"- Real 2025 batches: alarm "
+            f"**{'not triggered' if detect_retraining_alarm(real['accuracy'].tolist(), baseline) is None else 'triggered'}**"
+        ),
         "",
         "![Concept drift](concept_drift.png)",
         "",
@@ -194,10 +203,10 @@ def log_to_mlflow(serving_model: ServingModel, production_report, simulated: pd.
                            "ks_alert_distance": KS_ALERT_DISTANCE})
         for result in production_report.results:
             mlflow.log_metric(f"production_2025_drift_{result.feature}", result.statistic)
-        for row in simulated.itertuples():
-            mlflow.log_metric("simulated_accuracy", row.accuracy, step=row.batch)
-        for row in real.itertuples():
-            mlflow.log_metric("real_2025_accuracy", row.accuracy, step=row.batch)
+        for batch, accuracy in zip(simulated["batch"], simulated["accuracy"]):
+            mlflow.log_metric("simulated_accuracy", accuracy, step=batch)
+        for batch, accuracy in zip(real["batch"], real["accuracy"]):
+            mlflow.log_metric("real_2025_accuracy", accuracy, step=batch)
         mlflow.log_metric("retraining_alarm_batch", -1 if alarm_batch is None else alarm_batch + 1)
         mlflow.log_artifacts(str(OUTPUT_DIR))
 

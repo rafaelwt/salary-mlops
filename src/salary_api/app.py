@@ -80,7 +80,7 @@ def create_app(load_serving_model: Callable[[], ServingModel]) -> FastAPI:
     def predict(profile: DeveloperProfile, request: Request, response: Response) -> dict:
         response.headers["Connection"] = "close"
         serving_model = serving_model_of(request)
-        profile_frame = pd.DataFrame([profile.model_dump()])[FEATURE_COLUMNS]
+        profile_frame = pd.DataFrame([profile.model_dump()], columns=FEATURE_COLUMNS)
         probability = float(serving_model.pipeline.predict_proba(profile_frame)[0, 1])
         return {
             "high_salary_probability": round(probability, 4),

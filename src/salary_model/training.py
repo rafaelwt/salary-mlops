@@ -2,9 +2,9 @@ import json
 import os
 
 import mlflow
-import mlflow.sklearn
 import pandas as pd
 from mlflow.models import infer_signature
+from mlflow.sklearn import log_model
 from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, roc_auc_score
@@ -31,14 +31,17 @@ HYPERPARAMETER_GRID = [
 ]
 
 
-def split_reference_dataset(reference: pd.DataFrame):
-    return train_test_split(
-        reference[FEATURE_COLUMNS],
-        reference[TARGET_COLUMN],
+def split_reference_dataset(
+    reference: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
+    train_index, test_index = train_test_split(
+        reference.index,
         test_size=config.TEST_SIZE,
         random_state=config.RANDOM_SEED,
         stratify=reference[TARGET_COLUMN],
     )
+    train, test = reference.loc[train_index], reference.loc[test_index]
+    return train[FEATURE_COLUMNS], test[FEATURE_COLUMNS], train[TARGET_COLUMN], test[TARGET_COLUMN]
 
 
 def build_pipeline(regularization_strength: float, l1_ratio: float) -> Pipeline:
@@ -113,14 +116,14 @@ def train_and_log_run(hyperparameters: dict, splits, salary_threshold: float) ->
             }
         )
         mlflow.log_artifact(str(config.DATASET_METADATA))
-        mlflow.sklearn.log_model(
+        log_model(
             pipeline,
             name="model",
             signature=infer_signature(features_train, pipeline.predict_proba(features_train)),
             input_example=features_train.head(3),
         )
         print(f"{run_name}: " + ", ".join(f"{key}={value:.4f}" for key, value in metrics.items()))
-        return run.info.run_id
+    return run.info.run_id
 
 
 def main() -> None:
