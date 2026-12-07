@@ -1,8 +1,9 @@
+import numpy as np
 import pandas as pd
 import pytest
 
-from salary_model.data_preparation import SALARY_COLUMN, TARGET_COLUMN
-from salary_monitoring.concept_drift import detect_retraining_alarm, draw_batches
+from salary_model.data_preparation import FEATURE_COLUMNS, SALARY_COLUMN, TARGET_COLUMN
+from salary_monitoring.concept_drift import detect_retraining_alarm, draw_batches, score_profiles, scored_accuracy
 from salary_monitoring.scenarios import apply_salary_inflation
 
 BASELINE_ACCURACY = 0.83
@@ -64,3 +65,36 @@ def test_inflation_starts_after_stable_batches_and_compounds():
     assert stable_period == [0.0] * STABLE_BATCHES
     assert cumulative_inflation(STABLE_BATCHES) == pytest.approx(INFLATION_PER_BATCH)
     assert cumulative_inflation(STABLE_BATCHES + 1) == pytest.approx((1 + INFLATION_PER_BATCH) ** 2 - 1)
+
+
+class FixedProbabilityPipeline:
+    def __init__(self, probabilities):
+        self.probabilities = probabilities
+
+    def predict_proba(self, features):
+        assert list(features.columns) == FEATURE_COLUMNS
+        return np.column_stack([1 - self.probabilities, self.probabilities])
+
+
+def scoring_batch() -> pd.DataFrame:
+    batch = pd.DataFrame({column: [0, 0, 0] for column in FEATURE_COLUMNS})
+    batch[SALARY_COLUMN] = [40_000.0, 60_000.0, 90_000.0]
+    return batch
+
+
+def test_scoring_profiles_keeps_model_probability_and_inflates_only_salary():
+    pipeline = FixedProbabilityPipeline(np.array([0.2, 0.4, 0.9]))
+
+    baseline = score_profiles(pipeline, scoring_batch())
+    inflated = score_profiles(pipeline, scoring_batch(), salary_growth=0.5)
+
+    assert inflated["high_salary_probability"].tolist() == baseline["high_salary_probability"].tolist() == [0.2, 0.4, 0.9]
+    assert baseline["annual_salary_usd"].tolist() == [40_000.0, 60_000.0, 90_000.0]
+    assert inflated["annual_salary_usd"].tolist() == [60_000.0, 90_000.0, 135_000.0]
+
+
+def test_scored_accuracy_counts_agreement_between_prediction_and_threshold():
+    pipeline = FixedProbabilityPipeline(np.array([0.2, 0.4, 0.9]))
+
+    assert scored_accuracy(score_profiles(pipeline, scoring_batch()), salary_threshold=67_666) == 1.0
+    assert scored_accuracy(score_profiles(pipeline, scoring_batch(), salary_growth=0.5), salary_threshold=67_666) == 2 / 3

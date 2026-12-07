@@ -15,7 +15,7 @@ COLUMN_GAP = "  "
 
 def format_report_table(report: DataDriftReport) -> str:
     rows = [
-        "| Feature | Test | Statistic | p-value | Status |",
+        "| Variable | Prueba | Estadístico | p-value | Estado |",
         "|---|---|---|---|---|",
     ]
     for result in report.results:
@@ -23,7 +23,7 @@ def format_report_table(report: DataDriftReport) -> str:
             f"| {result.feature} | {result.method} | {result.statistic:.3f} | "
             f"{result.p_value:.2g} | {STATUS_LABELS[result.status]} |"
         )
-    rows.append(f"| **Overall** | | | | **{STATUS_LABELS[report.status]}** |")
+    rows.append(f"| **General** | | | | **{STATUS_LABELS[report.status]}** |")
     return "\n".join(rows)
 
 

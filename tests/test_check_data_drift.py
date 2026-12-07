@@ -53,5 +53,5 @@ def test_terminal_table_colors_status_only_when_requested():
 def test_markdown_table_is_unchanged_for_the_written_report():
     table = format_report_table(REPORT)
 
-    assert table.splitlines()[0] == "| Feature | Test | Statistic | p-value | Status |"
-    assert table.splitlines()[-1] == "| **Overall** | | | | **RED** |"
+    assert table.splitlines()[0] == "| Variable | Prueba | Estadístico | p-value | Estado |"
+    assert table.splitlines()[-1] == "| **General** | | | | **RED** |"

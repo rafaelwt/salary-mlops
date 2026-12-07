@@ -1,7 +1,7 @@
 import pandas as pd
 from sklearn.pipeline import Pipeline
 
-from salary_model.data_preparation import FEATURE_COLUMNS, TARGET_COLUMN
+from salary_model.data_preparation import FEATURE_COLUMNS, SALARY_COLUMN, TARGET_COLUMN, label_high_salary
 
 ACCURACY_TOLERANCE = 0.05
 DEGRADED_BATCHES_BEFORE_ALARM = 3
@@ -36,3 +36,19 @@ def detect_retraining_alarm(
         if consecutive_degraded == patience:
             return batch_number
     return None
+
+
+def score_profiles(pipeline: Pipeline, batch: pd.DataFrame, salary_growth: float = 0.0) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "high_salary_probability": pipeline.predict_proba(batch[FEATURE_COLUMNS])[:, 1],
+            "annual_salary_usd": batch[SALARY_COLUMN].to_numpy() * (1 + salary_growth),
+        },
+        index=batch.index,
+    )
+
+
+def scored_accuracy(scored: pd.DataFrame, salary_threshold: float) -> float:
+    predicted_high = scored["high_salary_probability"] >= 0.5
+    actual_high = label_high_salary(scored["annual_salary_usd"], salary_threshold) == 1
+    return float((predicted_high == actual_high).mean())

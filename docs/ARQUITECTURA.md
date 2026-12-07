@@ -110,6 +110,10 @@ Chi² se reporta pero **no decide**: con datos del mismo origen dio p = 0.014 (f
 
 - **2025 real: hay data drift pero no concept drift.** La accuracy por lote se mantiene en 0.80–0.86. Las entradas cambiaron; la relación entrada → salario, no.
 - **Simulación:** inflación salarial de 8% por lote desde el lote 6, con las entradas idénticas y el umbral fijo → cambia la regla que genera la etiqueta.
+
+![Data drift frente a concept drift](drift/data_vs_concept_drift.png)
+
+Cada punto es un desarrollador: la posición horizontal es la probabilidad que da el modelo (depende solo del perfil) y la vertical, su salario real. Con data drift (izquierda) llegan perfiles distintos, pero los puntos siguen en las zonas donde el modelo acierta. Con concept drift (derecha) los mismos perfiles quedan en el mismo lugar horizontal, pero suben de salario: muchos cruzan el umbral hacia la zona de error.
 - **Criterio de reentrenamiento:** accuracy < baseline − 0.05 durante **3 lotes consecutivos** de 500. Con 500 filas el error estándar es ≈ 0.017, así que 0.05 son unos 3 errores estándar; 3 lotes seguidos evitan reaccionar a uno ruidoso. Resultado: alarma en el **lote 11**.
 
 ### Retraso de etiquetas
@@ -160,5 +164,6 @@ La página la sirve **la misma API que corre en los pods** (`GET /` + `/static/`
 | 6.1 · Data drift | Drift inyectado a propósito → RED (exit 1) | [`drift-3-rojo-injected.png`](evidence/drift-3-rojo-injected.png) |
 | 6.1 · Data drift | Encuesta 2025 → RED (exit 1) | [`drift-2-rojo-2025.png`](evidence/drift-2-rojo-2025.png) |
 | 6.2 · Concept drift | Accuracy por lote, umbral y alarma | [`concept_drift.png`](drift/concept_drift.png) |
+| 6.2 · Concept drift | Data drift frente a concept drift, punto por punto | [`data_vs_concept_drift.png`](drift/data_vs_concept_drift.png) |
 | 7 · Web | Predicción servida por un pod, con explicación por variable | [`web-1-prediccion.png`](evidence/web-1-prediccion.png) |
 | 7 · Web | 50 peticiones repartidas entre los 3 pods, registro por respuesta | [`web-2-cluster.png`](evidence/web-2-cluster.png) |

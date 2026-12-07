@@ -226,7 +226,7 @@ Cada pod vuelve a pedir `@champion` al arrancar. El Deployment usa `maxUnavailab
 ## Documentación adicional
 
 - [Arquitectura y decisiones](docs/ARQUITECTURA.md): el porqué de cada decisión, drift, retraso de etiquetas, limitaciones y evidencias.
-- [Reporte de drift](docs/drift/drift_report.md) y [gráfica de concept drift](docs/drift/concept_drift.png).
+- [Reporte de drift](docs/drift/drift_report.md), [gráfica de concept drift](docs/drift/concept_drift.png) y [data drift frente a concept drift](docs/drift/data_vs_concept_drift.png).
 - [Evidencias](docs/evidence/): capturas de MLflow, Kubernetes, drift y la web, más el registro de las demostraciones.
 - API: documentación interactiva en `<url>/docs`, generada por FastAPI.
 
