@@ -58,6 +58,8 @@ Modelo: `models:/salary-classifier@champion` (versión 2, run `155599b02f1c4ebda
 
 ![Concept drift](concept_drift.png)
 
+![Data drift frente a concept drift](data_vs_concept_drift.png)
+
 | Lote | Inflación | Accuracy simulada | Bajo el piso | Accuracy real 2025 |
 |---|---|---|---|---|
 | 1 | 0.0% | 0.844 |  | 0.812 |

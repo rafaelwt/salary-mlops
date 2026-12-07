@@ -6,6 +6,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter
 import mlflow
 import pandas as pd
 
@@ -19,6 +20,8 @@ from salary_monitoring.concept_drift import (
     detect_retraining_alarm,
     draw_batches,
     evaluate_batch,
+    score_profiles,
+    scored_accuracy,
 )
 from salary_monitoring.data_drift import (
     KS_ALERT_DISTANCE,
@@ -36,6 +39,9 @@ BATCH_COUNT = 16
 BATCH_SIZE = 500
 STABLE_BATCHES = 5
 INFLATION_PER_BATCH = 0.08
+SCATTER_SAMPLE_SIZE = 250
+SCATTER_SALARY_RANGE = (5_000, 500_000)
+GRAY_COLOR = "#b4b4b4"
 
 SIMULATED_COLOR = "#257de0"
 REAL_COLOR = "#f47230"
@@ -133,6 +139,72 @@ def plot_concept_drift(simulated: pd.DataFrame, real: pd.DataFrame, baseline: fl
     plt.close(figure)
 
 
+def format_usd(value: float) -> str:
+    return f"{value:,.0f}".replace(",", ".")
+
+
+def draw_decision_zones(axis, salary_threshold: float) -> None:
+    lower, upper = SCATTER_SALARY_RANGE
+    axis.fill_between([0, 0.5], salary_threshold, upper, color=CRITICAL_COLOR, alpha=0.07, linewidth=0)
+    axis.fill_between([0.5, 1], lower, salary_threshold, color=CRITICAL_COLOR, alpha=0.07, linewidth=0)
+    axis.axhline(salary_threshold, color=TEXT_PRIMARY, linewidth=1)
+    axis.axvline(0.5, color=TEXT_SECONDARY, linewidth=1, linestyle="--")
+    axis.text(0.02, upper * 0.8, "zona de error:\npredice BAJO y gana más", fontsize=8, color=CRITICAL_COLOR, va="top")
+    axis.text(0.98, lower * 1.25, "zona de error:\npredice ALTO y gana menos", fontsize=8, color=CRITICAL_COLOR,
+              ha="right", va="bottom")
+    axis.text(0.98, salary_threshold * 1.08, f"umbral USD {format_usd(salary_threshold)}", fontsize=8,
+              color=TEXT_PRIMARY, ha="right", va="bottom",
+              bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85, "pad": 1.5})
+    axis.set_xlim(0, 1)
+    axis.set_ylim(lower, upper)
+    axis.set_yscale("log")
+    axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value / 1000:.0f}k"))
+    axis.set_xlabel("Probabilidad de salario alto según el modelo", color=TEXT_SECONDARY, fontsize=9)
+
+
+def scatter_scored(axis, scored: pd.DataFrame, color: str, label: str) -> None:
+    axis.scatter(scored["high_salary_probability"], scored["annual_salary_usd"].clip(*SCATTER_SALARY_RANGE),
+                 s=12, color=color, alpha=0.7, linewidths=0, label=label)
+
+
+def plot_drift_scatter(serving_model: ServingModel, holdout: pd.DataFrame, production: pd.DataFrame,
+                       salary_growth: float, alarm_batch_number: int, output_path: Path) -> None:
+    threshold = serving_model.salary_threshold_usd
+    reference_sample = holdout.sample(n=SCATTER_SAMPLE_SIZE, random_state=config.RANDOM_SEED)
+    production_sample = production.sample(n=SCATTER_SAMPLE_SIZE, random_state=config.RANDOM_SEED)
+    reference_points = score_profiles(serving_model.pipeline, reference_sample)
+    production_points = score_profiles(serving_model.pipeline, production_sample)
+    inflated_points = score_profiles(serving_model.pipeline, reference_sample, salary_growth)
+
+    figure, (data_axis, concept_axis) = plt.subplots(1, 2, figsize=(12, 5.2), sharey=True)
+    for axis in (data_axis, concept_axis):
+        draw_decision_zones(axis, threshold)
+        style_axis(axis)
+
+    scatter_scored(data_axis, reference_points, SIMULATED_COLOR,
+                   f"2024 (aciertos {scored_accuracy(reference_points, threshold):.0%})")
+    scatter_scored(data_axis, production_points, REAL_COLOR,
+                   f"2025 real (aciertos {scored_accuracy(production_points, threshold):.0%})")
+    data_axis.set_title("Data drift: cambian los perfiles,\nel modelo sigue acertando", loc="left", fontsize=12,
+                        color=TEXT_PRIMARY)
+    data_axis.set_ylabel("Salario anual real (USD, escala logarítmica)", color=TEXT_SECONDARY, fontsize=9)
+
+    scatter_scored(concept_axis, reference_points, GRAY_COLOR,
+                   f"2024, salario original (aciertos {scored_accuracy(reference_points, threshold):.0%})")
+    scatter_scored(concept_axis, inflated_points, CRITICAL_COLOR,
+                   f"mismos perfiles con +{salary_growth:.0%} de salario, lote {alarm_batch_number} "
+                   f"(aciertos {scored_accuracy(inflated_points, threshold):.0%})")
+    concept_axis.set_title("Concept drift: mismo perfil, más salario,\nel modelo falla", loc="left", fontsize=12,
+                           color=TEXT_PRIMARY)
+
+    for axis in (data_axis, concept_axis):
+        axis.legend(loc="upper left", bbox_to_anchor=(0, -0.13), fontsize=8, frameon=False, labelcolor=TEXT_PRIMARY)
+    figure.text(0.01, -0.13, f"Cada punto es un desarrollador ({SCATTER_SAMPLE_SIZE} por grupo). La posición horizontal "
+                "depende solo del perfil; la vertical, del salario real.", fontsize=8, color=TEXT_SECONDARY)
+    figure.savefig(output_path, dpi=150, bbox_inches="tight", facecolor="white")
+    plt.close(figure)
+
+
 def format_timeline_table(simulated: pd.DataFrame, real: pd.DataFrame, alarm_floor: float) -> str:
     rows = [
         "| Lote | Inflación | Accuracy simulada | Bajo el piso | Accuracy real 2025 |",
@@ -185,6 +257,8 @@ def write_markdown_report(data_drift_tables: dict[str, str], simulated: pd.DataF
         "",
         "![Concept drift](concept_drift.png)",
         "",
+        "![Data drift frente a concept drift](data_vs_concept_drift.png)",
+        "",
         format_timeline_table(simulated, real, alarm_floor),
         "",
     ]
@@ -224,6 +298,9 @@ def main() -> None:
     alarm_batch = detect_retraining_alarm(simulated["accuracy"].tolist(), baseline)
 
     plot_concept_drift(simulated, real, baseline, alarm_batch, OUTPUT_DIR / "concept_drift.png")
+    scatter_row = simulated.iloc[alarm_batch if alarm_batch is not None else -1]
+    plot_drift_scatter(serving_model, holdout, load_production(), scatter_row["inflation"], int(scatter_row["batch"]),
+                       OUTPUT_DIR / "data_vs_concept_drift.png")
     report_path = write_markdown_report(
         {name: format_report_table(report) for name, report in data_drift_reports.items()},
         simulated, real, serving_model, baseline, alarm_batch,
