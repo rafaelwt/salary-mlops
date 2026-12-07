@@ -165,7 +165,7 @@ No hay archivo `.env`: la API lee variables de entorno, con valores por defecto 
 | `MLFLOW_PORT` | Puerto del servidor que levanta `make mlflow` | No | `5000` |
 | `NO_COLOR` | Si está definida, `make drift-check` imprime sin colores | No | `1` |
 
-Variables de `make`: `IMAGE` (por defecto `salary-api:0.2.0`), `API_PORT` (`8000`) y `BATCH` (`production-2025`).
+Variables de `make`: `IMAGE` (por defecto `salary-api:0.3.0`), `API_PORT` (`8000`) y `BATCH` (`production-2025`).
 
 ## Comandos útiles
 

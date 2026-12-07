@@ -54,7 +54,7 @@ flowchart LR
 
 | Tema | Decisión | Por qué |
 |---|---|---|
-| Versiones de la imagen | `salary-api:0.1.0` (fase 3: solo la API) · `salary-api:0.2.0` (API + interfaz web, sección 7) | Las capturas de Kubernetes se tomaron con `0.1.0`; el despliegue actual usa `0.2.0`. El modelo es el mismo en ambas porque se lee del registry |
+| Versiones de la imagen | `salary-api:0.1.0` (fase 3: solo la API) · `salary-api:0.2.0` (API + interfaz web, sección 7) · `salary-api:0.3.0` (interfaz con temas, selects con el tema y paquetes por petición) | Las capturas de Kubernetes se tomaron con `0.1.0`; el despliegue actual usa `0.3.0`. El modelo es el mismo en todas porque se lee del registry |
 | Base | `python:3.12-slim` | Imagen oficial mínima; misma versión de Python que el entrenamiento |
 | Dependencias | `requirements-api.txt` con versiones fijas, incluida `mlflow-skinny==3.18.0` | El cliente de MLflow sin servidor ni UI: misma versión que entrenó, imagen más chica |
 | Modelo | **No se copia a la imagen**; se descarga del registry al arrancar | Cumple "consumir por referencia" y permite cambiar de versión sin reconstruir |
