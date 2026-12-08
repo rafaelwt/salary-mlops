@@ -6,9 +6,9 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import FuncFormatter
 import mlflow
 import pandas as pd
+from matplotlib.ticker import FuncFormatter
 
 from salary_api.serving_model import ServingModel, load_serving_model_from_registry
 from salary_model import config
