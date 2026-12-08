@@ -1,6 +1,8 @@
 import numpy as np
 import pandas as pd
 import pytest
+from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.pipeline import Pipeline
 
 from salary_model.data_preparation import FEATURE_COLUMNS, SALARY_COLUMN, TARGET_COLUMN
 from salary_monitoring.concept_drift import detect_retraining_alarm, draw_batches, score_profiles, scored_accuracy
@@ -67,13 +69,22 @@ def test_inflation_starts_after_stable_batches_and_compounds():
     assert cumulative_inflation(STABLE_BATCHES + 1) == pytest.approx((1 + INFLATION_PER_BATCH) ** 2 - 1)
 
 
-class FixedProbabilityPipeline:
-    def __init__(self, probabilities):
+class FixedProbabilityClassifier(ClassifierMixin, BaseEstimator):
+    def __init__(self, probabilities: np.ndarray):
         self.probabilities = probabilities
+
+    def fit(self, features, target):
+        self.classes_ = np.array([0, 1])
+        return self
 
     def predict_proba(self, features):
         assert list(features.columns) == FEATURE_COLUMNS
         return np.column_stack([1 - self.probabilities, self.probabilities])
+
+
+def fixed_probability_pipeline(probabilities: list[float]) -> Pipeline:
+    classifier = FixedProbabilityClassifier(np.array(probabilities))
+    return Pipeline([("classifier", classifier)]).fit(scoring_batch()[FEATURE_COLUMNS], [0, 0, 1])
 
 
 def scoring_batch() -> pd.DataFrame:
@@ -83,7 +94,7 @@ def scoring_batch() -> pd.DataFrame:
 
 
 def test_scoring_profiles_keeps_model_probability_and_inflates_only_salary():
-    pipeline = FixedProbabilityPipeline(np.array([0.2, 0.4, 0.9]))
+    pipeline = fixed_probability_pipeline([0.2, 0.4, 0.9])
 
     baseline = score_profiles(pipeline, scoring_batch())
     inflated = score_profiles(pipeline, scoring_batch(), salary_growth=0.5)
@@ -94,7 +105,7 @@ def test_scoring_profiles_keeps_model_probability_and_inflates_only_salary():
 
 
 def test_scored_accuracy_counts_agreement_between_prediction_and_threshold():
-    pipeline = FixedProbabilityPipeline(np.array([0.2, 0.4, 0.9]))
+    pipeline = fixed_probability_pipeline([0.2, 0.4, 0.9])
 
     assert scored_accuracy(score_profiles(pipeline, scoring_batch()), salary_threshold=67_666) == 1.0
     assert scored_accuracy(score_profiles(pipeline, scoring_batch(), salary_growth=0.5), salary_threshold=67_666) == 2 / 3
