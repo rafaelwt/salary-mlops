@@ -20,6 +20,7 @@ from salary_monitoring.concept_drift import (
     detect_retraining_alarm,
     draw_batches,
     evaluate_batch,
+    prediction_is_correct,
     score_profiles,
     scored_accuracy,
 )
@@ -41,7 +42,7 @@ STABLE_BATCHES = 5
 INFLATION_PER_BATCH = 0.08
 SCATTER_SAMPLE_SIZE = 250
 SCATTER_SALARY_RANGE = (5_000, 500_000)
-GRAY_COLOR = "#b4b4b4"
+GRAY_COLOR = "#c8c8c8"
 
 SIMULATED_COLOR = "#257de0"
 REAL_COLOR = "#f47230"
@@ -154,7 +155,7 @@ def draw_decision_zones(axis, salary_threshold: float) -> None:
               ha="right", va="bottom")
     axis.text(0.98, salary_threshold * 1.08, f"umbral USD {format_usd(salary_threshold)}", fontsize=8,
               color=TEXT_PRIMARY, ha="right", va="bottom",
-              bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85, "pad": 1.5})
+              bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85, "pad": 1.5}, zorder=5)
     axis.set_xlim(0, 1)
     axis.set_ylim(lower, upper)
     axis.set_yscale("log")
@@ -165,6 +166,18 @@ def draw_decision_zones(axis, salary_threshold: float) -> None:
 def scatter_scored(axis, scored: pd.DataFrame, color: str, label: str) -> None:
     axis.scatter(scored["high_salary_probability"], scored["annual_salary_usd"].clip(*SCATTER_SALARY_RANGE),
                  s=12, color=color, alpha=0.7, linewidths=0, label=label)
+
+
+def draw_salary_shift(axis, before: pd.DataFrame, after: pd.DataFrame, moved: pd.Series, color: str,
+                      label: str) -> None:
+    for profile in before.index[moved]:
+        axis.annotate("", xy=(after.at[profile, "high_salary_probability"],
+                              min(after.at[profile, "annual_salary_usd"], SCATTER_SALARY_RANGE[1])),
+                      xytext=(before.at[profile, "high_salary_probability"],
+                              max(before.at[profile, "annual_salary_usd"], SCATTER_SALARY_RANGE[0])),
+                      arrowprops={"arrowstyle": "-|>", "color": color, "linewidth": 1.1, "shrinkA": 0, "shrinkB": 2,
+                                  "mutation_scale": 8})
+    scatter_scored(axis, after[moved], color, label)
 
 
 def plot_drift_scatter(serving_model: ServingModel, holdout: pd.DataFrame, production: pd.DataFrame,
@@ -189,18 +202,25 @@ def plot_drift_scatter(serving_model: ServingModel, holdout: pd.DataFrame, produ
                         color=TEXT_PRIMARY)
     data_axis.set_ylabel("Salario anual real (USD, escala logarítmica)", color=TEXT_SECONDARY, fontsize=9)
 
+    correct_before = prediction_is_correct(reference_points, threshold)
+    correct_after = prediction_is_correct(inflated_points, threshold)
+    became_wrong = correct_before & ~correct_after
+    became_right = ~correct_before & correct_after
     scatter_scored(concept_axis, reference_points, GRAY_COLOR,
                    f"2024, salario original (aciertos {scored_accuracy(reference_points, threshold):.0%})")
-    scatter_scored(concept_axis, inflated_points, CRITICAL_COLOR,
-                   f"mismos perfiles con +{salary_growth:.0%} de salario, lote {alarm_batch_number} "
-                   f"(aciertos {scored_accuracy(inflated_points, threshold):.0%})")
+    draw_salary_shift(concept_axis, reference_points, inflated_points, became_right, SIMULATED_COLOR,
+                      f"con +{salary_growth:.0%}: pasan de error a acierto ({int(became_right.sum())})")
+    draw_salary_shift(concept_axis, reference_points, inflated_points, became_wrong, CRITICAL_COLOR,
+                      f"con +{salary_growth:.0%}: pasan de acierto a error ({int(became_wrong.sum())}) "
+                      f"→ aciertos {scored_accuracy(inflated_points, threshold):.0%} (lote {alarm_batch_number})")
     concept_axis.set_title("Concept drift: mismo perfil, más salario,\nel modelo falla", loc="left", fontsize=12,
                            color=TEXT_PRIMARY)
 
     for axis in (data_axis, concept_axis):
         axis.legend(loc="upper left", bbox_to_anchor=(0, -0.13), fontsize=8, frameon=False, labelcolor=TEXT_PRIMARY)
-    figure.text(0.01, -0.13, f"Cada punto es un desarrollador ({SCATTER_SAMPLE_SIZE} por grupo). La posición horizontal "
-                "depende solo del perfil; la vertical, del salario real.", fontsize=8, color=TEXT_SECONDARY)
+    figure.text(0.01, -0.17, f"Cada punto es un desarrollador ({SCATTER_SAMPLE_SIZE} por grupo). La posición horizontal "
+                "depende solo del perfil; la vertical, del salario real. Las flechas unen a la misma persona antes y después "
+                "del aumento: solo sube.", fontsize=8, color=TEXT_SECONDARY)
     figure.savefig(output_path, dpi=150, bbox_inches="tight", facecolor="white")
     plt.close(figure)
 
