@@ -48,7 +48,11 @@ def score_profiles(pipeline: Pipeline, batch: pd.DataFrame, salary_growth: float
     )
 
 
-def scored_accuracy(scored: pd.DataFrame, salary_threshold: float) -> float:
+def prediction_is_correct(scored: pd.DataFrame, salary_threshold: float) -> pd.Series:
     predicted_high = scored["high_salary_probability"] >= 0.5
     actual_high = label_high_salary(scored["annual_salary_usd"], salary_threshold) == 1
-    return float((predicted_high == actual_high).mean())
+    return predicted_high == actual_high
+
+
+def scored_accuracy(scored: pd.DataFrame, salary_threshold: float) -> float:
+    return float(prediction_is_correct(scored, salary_threshold).mean())

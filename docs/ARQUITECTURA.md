@@ -113,7 +113,7 @@ Chi² se reporta pero **no decide**: con datos del mismo origen dio p = 0.014 (f
 
 ![Data drift frente a concept drift](drift/data_vs_concept_drift.png)
 
-Cada punto es un desarrollador: la posición horizontal es la probabilidad que da el modelo (depende solo del perfil) y la vertical, su salario real. Con data drift (izquierda) llegan perfiles distintos, pero los puntos siguen en las zonas donde el modelo acierta. Con concept drift (derecha) los mismos perfiles quedan en el mismo lugar horizontal, pero suben de salario: muchos cruzan el umbral hacia la zona de error.
+Cada punto es un desarrollador: la posición horizontal es la probabilidad que da el modelo (depende solo del perfil) y la vertical, su salario real. Con data drift (izquierda) llegan perfiles distintos, pero los puntos siguen en las zonas donde el modelo acierta. Con concept drift (derecha) los mismos perfiles quedan en el mismo lugar horizontal, pero suben de salario. Las flechas muestran solo a quienes cruzan el umbral: en rojo, los 31 que pasan de acierto a error porque el modelo sigue prediciendo salario bajo; en azul, los 18 que pasan de error a acierto. El balance neto baja la accuracy del 80 % al 75 %.
 - **Criterio de reentrenamiento:** accuracy < baseline − 0.05 durante **3 lotes consecutivos** de 500. Con 500 filas el error estándar es ≈ 0.017, así que 0.05 son unos 3 errores estándar; 3 lotes seguidos evitan reaccionar a uno ruidoso. Resultado: alarma en el **lote 11**.
 
 ### Retraso de etiquetas

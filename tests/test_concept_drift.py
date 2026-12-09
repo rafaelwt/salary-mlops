@@ -5,7 +5,13 @@ from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.pipeline import Pipeline
 
 from salary_model.data_preparation import FEATURE_COLUMNS, SALARY_COLUMN, TARGET_COLUMN
-from salary_monitoring.concept_drift import detect_retraining_alarm, draw_batches, score_profiles, scored_accuracy
+from salary_monitoring.concept_drift import (
+    detect_retraining_alarm,
+    draw_batches,
+    prediction_is_correct,
+    score_profiles,
+    scored_accuracy,
+)
 from salary_monitoring.scenarios import apply_salary_inflation
 
 BASELINE_ACCURACY = 0.83
@@ -109,3 +115,14 @@ def test_scored_accuracy_counts_agreement_between_prediction_and_threshold():
 
     assert scored_accuracy(score_profiles(pipeline, scoring_batch()), salary_threshold=67_666) == 1.0
     assert scored_accuracy(score_profiles(pipeline, scoring_batch(), salary_growth=0.5), salary_threshold=67_666) == 2 / 3
+
+
+def test_prediction_is_correct_flags_each_profile_that_crosses_the_threshold():
+    pipeline = fixed_probability_pipeline([0.2, 0.4, 0.9])
+
+    baseline = prediction_is_correct(score_profiles(pipeline, scoring_batch()), salary_threshold=67_666)
+    inflated = prediction_is_correct(score_profiles(pipeline, scoring_batch(), salary_growth=0.5), salary_threshold=67_666)
+
+    assert baseline.tolist() == [True, True, True]
+    assert inflated.tolist() == [True, False, True]
+    assert inflated.index.equals(scoring_batch().index)
